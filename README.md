@@ -60,7 +60,7 @@ df = pd.read_csv("data/merged/nhanes_2011_2023_pooled.csv.gz", low_memory=False)
 
 - `SEQN` is the participant ID and the merge key. It is unique across all releases.
 - Not every participant is in every file (lab files only have examined people, `GLU` only the fasting subsample), so all files are left-joined onto `DEMO`.
-- Codes 7/9, 77/99, 777/999, 7777/9999 mean refused / don't know and should be set to `NaN`. In some questions 88 means "never", check the doc page.
+- Refused / don't know answers are coded as 7/9 in one-digit questions, 77/99 in two-digit ones, 777/999 in three-digit ones, and so on. They should be set to `NaN`, but check the doc page first: in count questions 7 or 9 can be a real answer (e.g. `ALQ130` = 7 drinks, where refused is 777). A few questions also use codes such as 5555 ("more than 21") or 6666 ("provider did not specify").
 - Some questions are only asked depending on an earlier answer (e.g. `SMQ040` only if `SMQ020` = yes). Blanks there are not missing data.
 - XPT files store some zeros as `5.397605e-79`. The download script converts them to 0.
 - Survey weights (`WTMEC2YR`, `WTMECPRP` in 2017-20) are only needed for U.S. population estimates. Our statistics are unweighted.
