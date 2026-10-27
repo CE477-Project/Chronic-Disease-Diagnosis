@@ -1,0 +1,9 @@
+data/raw/
+data/merged/*
+!data/merged/nhanes_2011_2023_pooled.csv.gz
+*.xpt
+*.pkl
+*.parquet
+.ipynb_checkpoints/
+__pycache__/
+report/
