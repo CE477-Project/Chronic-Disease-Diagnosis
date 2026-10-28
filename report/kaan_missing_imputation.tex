@@ -1,0 +1,148 @@
+%% ============================================================
+%% Kaan Bilgili -- missing values (Sec. III) and imputation (Sec. IV)
+%% Source: notebooks/02a_eksik_deger_doldurma_kaan.ipynb, src/data.py
+%% Figure to upload to Overleaf: figures/02a_imputation_comparison.png
+%% ============================================================
+
+
+%% ---- (A) Append to the END of Section III-G "Missing Values" ----
+%% (after Table~\ref{tab:missing}, before \subsection{Data Quality})
+
+The remaining gaps are not missing completely at random. Table~\ref{tab:mnar}
+compares examined adults with and without a value for the features that have
+the most gaps. Participants without a waist or BMI measurement are about six to
+eight years older than those with one. Their rates of diabetes and CKD are much
+higher: for a missing BMI, 30.6\% and 36.8\% versus 18.5\% and 17.3\%. NHANES
+does not take these measurements for participants who cannot stand, so a
+missing value here is itself a sign of poor health. Blood pressure, the
+income-to-poverty ratio and PHQ-9 show the same direction, but more weakly. The
+only exception is family history of diabetes. Its gaps come almost entirely
+from the 2021--2023 release, and they are unrelated to either outcome. Filling
+these gaps with a single overall value would therefore make the affected
+participants look healthier than they are. This is addressed in
+Section~\ref{sec:imputation}.
+
+\begin{table}[!t]
+\caption{Examined Adults With and Without a Value ($N = 30{,}989$)}
+\label{tab:mnar}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrr}
+\hline
+\textbf{Feature} & \textbf{Miss.} & \textbf{Mean age} & \textbf{Diabetes \%} & \textbf{CKD \%} \\
+ & \textbf{\%} & \textbf{miss./obs.} & \textbf{miss./obs.} & \textbf{miss./obs.} \\
+\hline
+BMI & 1.5 & 58.5 / 50.4 & 30.6 / 18.5 & 36.8 / 17.3 \\
+Waist & 5.8 & 56.8 / 50.2 & 28.8 / 18.2 & 31.9 / 16.9 \\
+Systolic BP & 5.5 & 50.4 / 50.6 & 21.2 / 18.6 & 21.0 / 17.3 \\
+PHQ-9 & 10.7 & 50.5 / 50.6 & 20.3 / 18.5 & 19.2 / 17.3 \\
+Income/poverty & 11.1 & 52.2 / 50.4 & 19.6 / 18.6 & 18.6 / 17.4 \\
+Family history & 21.0 & 53.7 / 49.7 & 18.4 / 18.8 & 17.7 / 17.5 \\
+\hline
+\end{tabular}
+\end{table}
+
+
+%% ---- (B) New Section IV (replaces "% \section{Preprocessing}") ----
+%% Teammates add their own subsections (outliers, correlation, scaling, PCA, ...)
+
+\section{Preprocessing}
+\label{sec:prep}
+
+\subsection{Harmonization and Feature Construction}
+
+All preprocessing is implemented in one shared module (\texttt{src/data.py})
+so that every analysis uses the same data. Refused and don't-know codes (7/9,
+77/99, 7777/9999) are set to missing. Variables that were renamed or recoded
+across releases are merged: blood pressure from the auscultatory
+(\texttt{BPXSY}) and oscillometric (\texttt{BPXOSY}) protocols, marital status
+(\texttt{DMDMARTL} $\rightarrow$ \texttt{DMDMARTZ}, collapsed to three
+categories), and sleep duration (\texttt{SLD010H} $\rightarrow$
+\texttt{SLD012}). Systolic and diastolic blood pressure are the mean of the
+first three readings, and a diastolic reading of 0 (not audible) is treated as
+missing. Several features are derived from more than one question. Smoking
+status (never, former, current) comes from two smoking questions. The PHQ-9
+score is the sum of nine items and is computed only when all nine are answered.
+A history of cardiovascular disease means a report of heart failure, coronary
+heart disease, angina, heart attack or stroke. The result is 21 non-laboratory
+features for the 34,089 adults.
+
+\subsection{Missing-Value Imputation}
+\label{sec:imputation}
+
+\textit{Sample.} The 3,100 interview-only adults were removed before
+imputation. They have no laboratory data, so neither outcome can be defined for
+them. All seven body measurements are also missing for them by design, so
+imputing these values would create artificial records. The remaining 30,989
+examined adults have 20,674 missing feature values (3.2\% of the cells).
+Outcome labels and laboratory values are never imputed and are not used as
+predictors, so information from the outcome cannot leak into the features.
+
+\textit{Methods.} We compared two approaches. The baseline fills numeric
+features with the median and ordinal, nominal and binary features with the
+mode. Iterative imputation (\texttt{IterativeImputer}, a MICE-style method)
+regresses each feature with gaps on all the others, in turn, for 15 rounds.
+Imputed discrete values are rounded to the nearest valid code, and numeric
+values are clipped to the observed range. To compare the two methods, we hid
+10\% of the observed values of seven features, imputed them, and measured the
+root-mean-square error (RMSE) against the true values (Table~\ref{tab:rmse}).
+
+\begin{table}[!t]
+\caption{Error When Recovering 10\% Hidden Values (RMSE)}
+\label{tab:rmse}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrr}
+\hline
+\textbf{Feature} & \textbf{SD} & \textbf{Median/mode} & \textbf{Iterative} & \textbf{Reduction} \\
+\hline
+Weight (kg) & 22.9 & 23.1 & 4.0 & 82.8\% \\
+BMI (kg/m$^2$) & 7.3 & 7.4 & 1.4 & 80.7\% \\
+Waist (cm) & 16.8 & 16.8 & 5.5 & 67.3\% \\
+PHQ-9 & 4.4 & 5.5 & 4.1 & 25.2\% \\
+Systolic BP (mmHg) & 18.7 & 19.0 & 14.3 & 24.6\% \\
+Income/poverty & 1.6 & 1.7 & 1.4 & 19.0\% \\
+Diastolic BP (mmHg) & 12.0 & 12.0 & 10.2 & 15.2\% \\
+\hline
+\end{tabular}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figures/02a_imputation_comparison.png}
+\caption{Observed values (grey) and values imputed for the missing entries by
+iterative imputation (blue line) and by the median or mode (dashed line), for
+four features of the examined adults.}
+\label{fig:imputation}
+\end{figure}
+
+\textit{Results.} The median or mode is about as wrong as the spread of the
+feature itself: its RMSE is close to the standard deviation, because every
+participant receives the same value. For PHQ-9 it is even worse, since the
+mode is 0. Iterative imputation reduces the error by 67--83\% for the body
+measurements, which predict one another closely. For blood pressure, income and
+PHQ-9, it reduces the error by only 15--25\%, because these features are only
+weakly related to the others. Fig.~\ref{fig:imputation} shows the effect on the
+distributions. The median places every missing value on one point. This
+creates a spike and shrinks the standard deviation (e.g., systolic BP from 18.6
+to 18.1). The values imputed iteratively follow the observed shape and keep the
+link to other features. For example, imputed waist values average 103.7~cm,
+compared with 100.1~cm for observed values and the 98.6~cm median. This matches
+the older and less healthy profile of these participants (Table~\ref{tab:mnar}).
+Iterative imputation has one limitation: it predicts conditional means, so it
+does not reproduce extreme values. Imputed systolic BP lies almost entirely
+between 105 and 145~mmHg, and PHQ-9 loses its long tail of severe scores.
+
+\textit{Choice.} We use iterative imputation and add a binary
+\emph{was-missing} indicator for seven features: BMI, waist, systolic and
+diastolic BP, income-to-poverty ratio, PHQ-9, and family history. The
+indicators keep the information that a value was absent, which
+Table~\ref{tab:mnar} shows to be related to the outcomes. They also mark every
+imputed family-history value in the 2021--2023 release. The imputed dataset
+contains 30,989 adults, 21 complete features and 7 indicators. Diabetes labels
+are available for 29,461 of these adults (18.7\% positive) and CKD labels for
+28,237 (17.5\% positive). In this section the imputer is fitted on all examined
+adults. When models are evaluated in later sections, it will be refitted on the
+training split only.
