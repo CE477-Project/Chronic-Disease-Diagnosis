@@ -29,14 +29,15 @@ RAW_COLUMNS = [
     "INDFMPIR", "DMDBORN4",
     # examination
     "BMXBMI", "BMXWAIST", "BMXHT", "BMXWT",
-    "BPXSY1", "BPXDI1", "BPXOSY1", "BPXODI1",
+    *[f"BPXSY{i}" for i in (1, 2, 3)], *[f"BPXDI{i}" for i in (1, 2, 3)],
+    *[f"BPXOSY{i}" for i in (1, 2, 3)], *[f"BPXODI{i}" for i in (1, 2, 3)],
     # questionnaire
     "SMQ020", "SMQ040", "PAD680", "SLD010H", "SLD012",
     "BPQ020", "BPQ080", "MCQ160B", "MCQ160C", "MCQ160D", "MCQ160E", "MCQ160F",
     "MCQ300C", "DIQ010", "KIQ022",
     *[f"DPQ0{i}0" for i in range(1, 10)],
     # laboratory (labels only, never features)
-    "LBXGH", "LBXSCR", "URXUMA", "URXUCR",
+    "LBXGH", "LBXGLU", "LBXSCR", "URXUMA", "URXUCR",
 ]
 
 # Codes that mean refused / don't know, per raw column
@@ -92,7 +93,7 @@ CATEGORY_LABELS = {
     "smoking": {0: "Never", 1: "Former", 2: "Current"},
 }
 
-LABELS = ["diabetes", "ckd"]
+LABELS = ["diabetes", "ckd"]  # diabetes_lab and prediabetes are extra outcome columns
 
 
 def load_pooled(columns=RAW_COLUMNS):
@@ -133,10 +134,13 @@ def load_adults():
     df["waist"] = raw["BMXWAIST"]
     df["height"] = raw["BMXHT"]
     df["weight"] = raw["BMXWT"]
-    # manual BP until 2016, oscillometric from 2017 (first reading)
-    df["sbp"] = raw["BPXSY1"].fillna(raw["BPXOSY1"])
-    df["dbp"] = raw["BPXDI1"].fillna(raw["BPXODI1"])
-    df.loc[df["dbp"] == 0, "dbp"] = np.nan  # 0 = not audible on manual cuff
+    # manual BP until 2016, oscillometric from 2017; mean of the first three readings
+    def bp_mean(old, new):
+        old_mean = raw[[f"{old}{i}" for i in (1, 2, 3)]].mask(lambda x: x == 0).mean(axis=1)
+        new_mean = raw[[f"{new}{i}" for i in (1, 2, 3)]].mask(lambda x: x == 0).mean(axis=1)
+        return old_mean.fillna(new_mean)
+    df["sbp"] = bp_mean("BPXSY", "BPXOSY")
+    df["dbp"] = bp_mean("BPXDI", "BPXODI")  # 0 = not audible on manual cuff
 
     # 0 = never (<100 cigarettes), 1 = former, 2 = current (every/some days)
     smoking = pd.Series(np.nan, index=raw.index)
@@ -162,7 +166,7 @@ def load_adults():
     df["family_diabetes"] = _yes_no(raw["MCQ300C"])  # not asked in 2021-23
 
     # kept for make_labels(); not features
-    for col in ["LBXGH", "LBXSCR", "URXUMA", "URXUCR", "DIQ010", "KIQ022"]:
+    for col in ["LBXGH", "LBXGLU", "LBXSCR", "URXUMA", "URXUCR", "DIQ010", "KIQ022"]:
         df[col] = raw[col]
     return df
 
@@ -179,23 +183,33 @@ def egfr_ckd_epi_2021(scr, age, female):
 def make_labels(df):
     """Add lab-confirmed outcomes. NaN where the lab values are missing.
 
-    diabetes: HbA1c >= 6.5 %
-    ckd:      eGFR < 60 or urine ACR >= 30 mg/g (needs both eGFR and ACR)
-    diabetes_undiagnosed / ckd_unaware: positive, but never told by a doctor
+    diabetes:     HbA1c >= 6.5 %, fasting glucose >= 126 mg/dL or diagnosed by a doctor
+                  (defined for adults with an HbA1c measurement)
+    diabetes_lab: HbA1c >= 6.5 % only
+    prediabetes:  no diabetes and HbA1c 5.7-6.4 %
+    ckd:          eGFR < 60 or urine ACR >= 30 mg/g (needs both eGFR and ACR)
+    diabetes_undiagnosed: diabetes by lab criteria, never told by a doctor
+    ckd_unaware:  CKD, never told of weak/failing kidneys
     """
     df = df.copy()
     df["hba1c"] = df["LBXGH"]
     df["egfr"] = egfr_ckd_epi_2021(df["LBXSCR"], df["age"], df["female"])
     df["acr"] = df["URXUMA"] / df["URXUCR"] * 100
 
-    df["diabetes"] = np.where(df["hba1c"].notna(), (df["hba1c"] >= 6.5).astype(float), np.nan)
+    df["fpg"] = df["LBXGLU"]
+    has_a1c = df["hba1c"].notna()
+    lab_diabetes = (df["hba1c"] >= 6.5) | (df["fpg"] >= 126)
+    diagnosed = df["DIQ010"] == 1
+    df["diabetes"] = np.where(has_a1c, (lab_diabetes | diagnosed).astype(float), np.nan)
+    df["diabetes_lab"] = np.where(has_a1c, (df["hba1c"] >= 6.5).astype(float), np.nan)
+    df["prediabetes"] = np.where(has_a1c, ((df["diabetes"] == 0) & (df["hba1c"] >= 5.7)).astype(float), np.nan)
     has_kidney = df["egfr"].notna() & df["acr"].notna()
     ckd = (df["egfr"] < 60) | (df["acr"] >= 30)
     df["ckd"] = np.where(has_kidney, ckd.astype(float), np.nan)
 
-    df["diabetes_undiagnosed"] = np.where(df["diabetes"] == 1, (df["DIQ010"] != 1).astype(float), np.nan)
+    df["diabetes_undiagnosed"] = np.where(df["diabetes"] == 1, (~diagnosed).astype(float), np.nan)
     df["ckd_unaware"] = np.where(df["ckd"] == 1, (df["KIQ022"] != 1).astype(float), np.nan)
-    return df.drop(columns=["LBXGH", "LBXSCR", "URXUMA", "URXUCR", "DIQ010", "KIQ022"])
+    return df.drop(columns=["LBXGH", "LBXGLU", "LBXSCR", "URXUMA", "URXUCR", "DIQ010", "KIQ022"])
 
 
 def load_dataset():
