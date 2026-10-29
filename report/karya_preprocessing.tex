@@ -1,0 +1,295 @@
+%% ============================================================
+%% Karya Tanrikulu -- box plots (Sec. III) and outliers, correlation,
+%% feature selection, data augmentation (Sec. IV)
+%% Source: notebooks/02b_aykiri_korelasyon_secim_karya.ipynb
+%% Figures to upload to Overleaf:
+%%   figures/02b_boxplots.png, figures/02b_outlier_prevalence.png,
+%%   figures/02b_correlation_matrix.png, figures/02b_feature_relevance.png,
+%%   figures/02b_class_balance.png
+%%   (optional: figures/02b_smote_samples.png, see the commented block in (F))
+%% ============================================================
+
+
+%% ---- (A) Section III: box plots of the numeric attributes ----
+%% (the assignment lists box plots under "Data Set Analysis")
+
+\subsection{Distribution of the Numeric Features}
+\label{sec:boxplots}
+
+Fig.~\ref{fig:boxplots} shows box plots of the ten numeric features for the
+30,989 examined adults. Only measured or reported values are shown; imputed
+values are excluded because iterative imputation does not reproduce the tails
+of the distributions (Section~\ref{sec:imputation}). Age and the
+income-to-poverty ratio have no values beyond the whiskers, because NHANES
+top-codes them at 80 years and 5, respectively; 6.2\% of the adults have
+age~=~80 and 17.0\% have a ratio of 5. BMI, weight, waist, systolic blood
+pressure and sedentary time are right-skewed, with many high values and almost
+no low ones. Diastolic blood pressure and sleep duration have points beyond
+both whiskers.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.9\textwidth]{figures/02b_boxplots.png}
+\caption{Box plots of the observed values of the ten numeric features
+(examined adults, $N = 30{,}989$). Whiskers extend to 1.5 times the
+interquartile range; points beyond them are drawn in orange.}
+\label{fig:boxplots}
+\end{figure*}
+
+
+%% ---- (B) Section IV: new subsections, after "Missing-Value Imputation" ----
+
+\subsection{Outlier Detection}
+\label{sec:outliers}
+
+\textit{Method.} Outliers are detected on the observed values only, for the
+reason given in Section~\ref{sec:boxplots}. We use two checks. The
+interquartile range (IQR) rule flags values below $Q_1 - 1.5\,\mathrm{IQR}$ or
+above $Q_3 + 1.5\,\mathrm{IQR}$. Plausibility rules search for values that
+cannot be correct: BMI that does not match the measured weight and height,
+diastolic pressure below 30~mmHg or not below systolic pressure, and
+sedentary time plus sleep longer than 24 hours.
+
+\textit{Results.} The IQR rule flags 0--3\% of the values of each feature,
+most often for BMI (3.0\%), weight (2.6\%), systolic BP (2.6\%) and diastolic
+BP (2.1\%), and almost always on the high side. The plausibility rules find
+very few errors. BMI always matches weight and height, and diastolic pressure
+is never above systolic pressure. Thirteen adults have a diastolic pressure
+below 30~mmHg, and 128 report more sitting time plus sleep than a day has. The
+sitting question asks about a typical day and is usually answered in round
+numbers (240, 360 or 480 minutes), so these are reporting errors.
+
+Table~\ref{tab:outliers} and Fig.~\ref{fig:outlierprev} show that most
+outliers are not errors but participants at high risk. Adults with a very
+large waist have a diabetes rate of 42.7\%, compared with 18.7\% in the whole
+sample. Adults with very high systolic BP have a CKD rate of 53.9\%, three
+times the average of 17.5\%. Both tails of diastolic BP and of sleep duration
+also go with higher rates of both outcomes.
+
+\begin{table}[!t]
+\caption{IQR Outliers and Outcome Prevalence}
+\label{tab:outliers}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llrrr}
+\hline
+\textbf{Feature} & \textbf{Side} & \textbf{$n$} & \textbf{Diabetes \%} & \textbf{CKD \%} \\
+\hline
+BMI & high & 923 & 38.0 & 22.8 \\
+Waist & high & 465 & 42.7 & 22.9 \\
+Weight & high & 807 & 37.2 & 20.6 \\
+Systolic BP & high & 743 & 34.1 & 53.9 \\
+Diastolic BP & high & 401 & 21.9 & 41.0 \\
+Diastolic BP & low & 222 & 31.0 & 40.6 \\
+Sedentary time & high & 543 & 28.0 & 21.3 \\
+Sleep & high & 376 & 31.0 & 33.6 \\
+Sleep & low & 100 & 27.4 & 25.3 \\
+\hline
+All adults & & 30,989 & 18.7 & 17.5 \\
+\hline
+\end{tabular}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figures/02b_outlier_prevalence.png}
+\caption{Diabetes and CKD prevalence among participants flagged as IQR
+outliers (groups with at least 50 participants). The dashed line marks the
+prevalence among all examined adults.}
+\label{fig:outlierprev}
+\end{figure}
+
+\textit{Decision.} No values are removed or clipped. The 141 implausible values
+are too few to affect the results, and the remaining outliers carry
+information about both outcomes; removing them would remove many of the
+positive cases. Because of the long right tails, scaling based on the mean and
+standard deviation is pulled by extreme values. Models that are sensitive to
+scale should therefore use a robust scaler (median and IQR) or a log
+transform of BMI, weight, waist and sedentary time.
+
+
+\subsection{Correlation Analysis}
+\label{sec:correlation}
+
+Fig.~\ref{fig:corr} shows the Spearman rank correlation between the 19
+non-nominal features. We use Spearman instead of Pearson because it is not
+affected by the skewed tails and is also meaningful for ordinal and binary
+features. Most pairs are only weakly related: 13 of the 171 pairs reach
+$|\rho| \geq 0.3$. They form four groups. (i)~Body size: BMI, waist and weight
+are nearly interchangeable ($\rho = 0.86$--$0.91$), and height is strongly
+linked to sex ($\rho = -0.70$). (ii)~Blood pressure and age: systolic and
+diastolic BP correlate moderately (0.47), but only systolic BP rises with age
+(0.45 vs.\ 0.00). (iii)~Cardiometabolic history: hypertension, high
+cholesterol and cardiovascular disease are diagnosed together and become more
+common with age (0.32--0.43). (iv)~Socioeconomic status: education and the
+income-to-poverty ratio correlate at 0.50. Lifestyle features (sedentary time,
+sleep, smoking, PHQ-9) are almost unrelated to the others ($|\rho| \leq 0.21$).
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.8\textwidth]{figures/02b_correlation_matrix.png}
+\caption{Spearman correlation between the 19 non-nominal features after
+imputation ($N = 30{,}989$). Race/ethnicity and marital status are nominal and
+are analysed with Cram\'er's V and the correlation ratio instead.}
+\label{fig:corr}
+\end{figure*}
+
+For the two nominal features, a correlation coefficient is not defined. We
+therefore use Cram\'er's V with discrete features and the correlation ratio
+$\eta$ with numeric ones. Race/ethnicity is strongly associated with being
+born in the U.S.\ ($V = 0.69$): 58--87\% of the Mexican American, other
+Hispanic and non-Hispanic Asian participants were born abroad, compared with
+5\% of the non-Hispanic White participants. Marital status mainly reflects age
+($\eta = 0.45$).
+
+Imputation hardly changed the correlations. Only 10 of the 171 pairs differ by
+more than 0.03 from the correlations computed on observed values, and 9 of
+them involve family history of diabetes. Its correlation with BMI rises from
+0.17 to 0.25, because all its values in 2021--2023 were predicted from the
+other features, mainly body size.
+
+
+\subsection{Feature Selection}
+\label{sec:selection}
+
+No models are trained in this part of the project, so we use filter methods
+that score features without a classifier. A feature is kept if it is
+\emph{relevant} to at least one outcome and not \emph{redundant} with the
+others. The scores use the labels of all adults; when models are evaluated
+later, the selection will be repeated on the training data only.
+
+\textit{Relevance.} Mutual information (MI) measures how much a feature reduces
+the uncertainty about the outcome and also captures non-linear relationships,
+such as the U-shaped link between sleep and disease. Because the estimator
+returns small positive values even for independent variables, we recompute MI
+20 times with a shuffled label and count a feature as relevant only if its MI
+exceeds the largest of these values. Fig.~\ref{fig:relevance} shows that the
+two outcomes depend on different features. Diabetes is most informed by age,
+the hypertension diagnosis, waist, family history and BMI; CKD by age,
+systolic BP, the hypertension diagnosis and cardiovascular disease. Height and
+sedentary time are not relevant to either outcome. All MI values are small (at
+most 0.06~nats, while the entropy of each outcome is about 0.47~nats), so no
+single feature identifies the disease.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figures/02b_feature_relevance.png}
+\caption{Mutual information between each feature and each outcome. Orange
+marks show the largest value obtained with a shuffled label in 20 runs; grey
+bars do not exceed it.}
+\label{fig:relevance}
+\end{figure}
+
+Family history needs care. The values imputed for 2021--2023 carry more
+information about diabetes (MI $= 36.9 \times 10^{-3}$) than the real answers
+of 2011--2020 ($25.4 \times 10^{-3}$), because they repeat information from
+the features they were predicted from. The feature is kept, since its real
+answers are among the strongest predictors of diabetes, and the
+\emph{was-missing} indicator lets a model separate real from predicted values.
+
+\textit{Redundancy.} The variance inflation factor, $\mathrm{VIF} = 1/(1 -
+R^2)$, measures how well a feature is predicted linearly by the others. At
+first, weight (92.1), BMI (72.3), height (20.1) and waist (10.9) are
+collinear, since BMI is weight divided by height squared; all other features
+have $\mathrm{VIF} \leq 2.1$. While any feature has a VIF above 5, we remove the
+least relevant of those features. This removes height, then weight, then BMI.
+Waist is kept because it is the most informative body-size feature for both
+outcomes, and afterwards all VIFs are below~2.
+
+\textit{Result.} Table~\ref{tab:selection} summarizes the selection. Seventeen
+of the 21 features are kept; weight, BMI, height and sedentary time are
+removed. Features with low but real relevance, such as sex, are kept because
+MI scores each feature alone and cannot detect interactions (e.g., the waist
+size that indicates risk differs between men and women). The selection mainly
+matters for linear models; tree-based models can be compared on all 21
+features.
+
+\begin{table}[!t]
+\caption{Feature Selection (MI in $10^{-3}$ nats)}
+\label{tab:selection}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrl}
+\hline
+\textbf{Feature} & \textbf{MI diab.} & \textbf{MI CKD} & \textbf{VIF} & \textbf{Decision} \\
+\hline
+Age & 49.5 & 58.3 & 2.1 & keep \\
+Hypertension dx & 39.0 & 33.3 & 1.5 & keep \\
+Waist & 38.9 & 8.5 & 10.9 & keep \\
+Family history & 27.3 & 2.6 & 1.1 & keep \\
+High cholesterol dx & 26.0 & 9.8 & 1.3 & keep \\
+Systolic BP & 22.7 & 33.7 & 1.8 & keep \\
+CVD history & 19.4 & 24.1 & 1.2 & keep \\
+Education & 8.9 & 5.7 & 1.5 & keep \\
+Sleep & 7.9 & 3.4 & 1.0 & keep \\
+Marital status & 7.6 & 9.6 & -- & keep \\
+Income/poverty & 5.0 & 5.5 & 1.5 & keep \\
+Smoking & 4.1 & 3.5 & 1.2 & keep \\
+PHQ-9 & 4.0 & 1.8 & 1.1 & keep \\
+Race/ethnicity & 3.0 & 3.2 & -- & keep \\
+Diastolic BP & 1.4 & 5.9 & 1.5 & keep \\
+Female & 0.9 & 0.0 & 2.1 & keep \\
+U.S.-born & 0.3 & 1.5 & 1.2 & keep \\
+\hline
+BMI & 27.0 & 3.6 & 72.3 & redundant \\
+Weight & 12.7 & 0.4 & 92.1 & redundant \\
+Height & 0.0 & 4.1 & 20.1 & both \\
+Sedentary time & 1.8 & 0.0 & 1.1 & not relevant \\
+\hline
+\multicolumn{5}{l}{\scriptsize VIF before removal; ``both'' = not relevant and redundant.}
+\end{tabular}
+\end{table}
+
+
+\subsection{Data Augmentation}
+\label{sec:augmentation}
+
+Both outcomes are imbalanced (18.7\% and 17.5\% positive). A classifier that
+always predicts ``no disease'' would already be about 81\% accurate, so models
+tend to neglect the minority class. Following the principle stated in the
+Related Work section, augmentation is applied only to the training data,
+while the test data keep the natural class distribution. To demonstrate this,
+we split each labelled set 80/20 with stratification and augmented only the
+training part with two methods: random oversampling, which copies
+minority-class rows, and a SMOTE-style interpolation, which places a new
+sample between a minority-class participant and one of its five nearest
+minority-class neighbours. In the SMOTE-style method, numeric features are
+interpolated and discrete features are copied from the original participant,
+so they always remain valid codes.
+
+Fig.~\ref{fig:balance} shows the result. About 14,700 synthetic positive
+samples are added for each outcome, which brings the training data to 50\%
+positive, while the test data stay at 18.7\% and 17.5\%. The two methods have
+different weaknesses. Random oversampling adds no new information: for
+diabetes, 14,758 copies are drawn from only 4,405 positive participants, so a
+flexible model may memorize them. The SMOTE-style samples keep the means of
+the real cases and have slightly smaller standard deviations, but some of them
+are not realistic. Interpolation turns top-coded values into ordinary ones
+(the share at age~80 falls from 10.0\% to 5.2\%) and produces fractional ages,
+which NHANES does not record.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figures/02b_class_balance.png}
+\caption{Class distribution of the training data before and after
+augmentation, and of the test data, which is not augmented (80/20 stratified
+split).}
+\label{fig:balance}
+\end{figure}
+
+%% Optional figure (if there is space):
+%% \begin{figure}[!t]
+%% \centering
+%% \includegraphics[width=\columnwidth]{figures/02b_smote_samples.png}
+%% \caption{Age and waist of real diabetes cases (left) and of SMOTE-style
+%% synthetic samples (right) in the training data.}
+%% \label{fig:smote}
+%% \end{figure}
+
+Augmentation is therefore possible for this dataset. In the modelling stage,
+both methods will be compared with class weights, which need no synthetic
+data. Results will be reported on the untouched test data with metrics suited
+to imbalance (recall, precision, F1 and the area under the precision--recall
+curve) rather than accuracy.
