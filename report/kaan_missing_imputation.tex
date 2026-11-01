@@ -12,9 +12,10 @@ The remaining gaps are not missing completely at random. Table~\ref{tab:mnar}
 compares examined adults with and without a value for the features that have
 the most gaps. Participants without a waist or BMI measurement are about six to
 eight years older than those with one. Their rates of diabetes and CKD are much
-higher: for a missing BMI, 30.6\% and 36.8\% versus 18.5\% and 17.3\%. NHANES
-does not take these measurements for participants who cannot stand, so a
-missing value here is itself a sign of poor health. Blood pressure, the
+higher: for a missing BMI, 30.6\% and 36.8\% versus 18.5\% and 17.3\%. One
+plausible reason is that these measurements are harder to take for
+participants with limited mobility, so a missing value here may itself signal
+poor health. Blood pressure, the
 income-to-poverty ratio and PHQ-9 show the same direction, but more weakly. The
 only exception is family history of diabetes. Its gaps come almost entirely
 from the 2021--2023 release, and they are unrelated to either outcome. Filling
@@ -39,6 +40,33 @@ Systolic BP & 5.5 & 50.4 / 50.6 & 21.2 / 18.6 & 21.0 / 17.3 \\
 PHQ-9 & 10.7 & 50.5 / 50.6 & 20.3 / 18.5 & 19.2 / 17.3 \\
 Income/poverty & 11.1 & 52.2 / 50.4 & 19.6 / 18.6 & 18.6 / 17.4 \\
 Family history & 21.0 & 53.7 / 49.7 & 18.4 / 18.8 & 17.7 / 17.5 \\
+\hline
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:misscount} gives the number of missing values for each of the
+21 features used in this study.
+
+\begin{table}[!t]
+\caption{Missing Values per Feature (Adults Aged $\geq$20 Years, $N = 34{,}089$)}
+\label{tab:misscount}
+\centering
+\footnotesize
+\begin{tabular}{lrlr}
+\hline
+\textbf{Feature} & \textbf{Missing} & \textbf{Feature} & \textbf{Missing} \\
+\hline
+Family history & 8,273 & High cholesterol dx & 236 \\
+PHQ-9 & 6,410 & CVD history & 163 \\
+Waist & 4,908 & Education & 58 \\
+Diastolic BP & 4,841 & Smoking & 56 \\
+Systolic BP & 4,803 & Marital status & 49 \\
+Income/poverty & 4,311 & Hypertension dx & 43 \\
+BMI & 3,575 & U.S.-born & 31 \\
+Weight & 3,512 & Age & 0 \\
+Height & 3,501 & Sex & 0 \\
+Sedentary time & 280 & Race/ethnicity & 0 \\
+Sleep duration & 253 & & \\
 \hline
 \end{tabular}
 \end{table}
@@ -73,7 +101,7 @@ features for the 34,089 adults.
 
 \textit{Sample.} The 3,100 interview-only adults were removed before
 imputation. They have no laboratory data, so neither outcome can be defined for
-them. All seven body measurements are also missing for them by design, so
+them. All six body measurements are also missing for them by design, so
 imputing these values would create artificial records. The remaining 30,989
 examined adults have 20,674 missing feature values (3.2\% of the cells).
 Outcome labels and laboratory values are never imputed and are not used as
@@ -134,6 +162,18 @@ the older and less healthy profile of these participants (Table~\ref{tab:mnar}).
 Iterative imputation has one limitation: it predicts conditional means, so it
 does not reproduce extreme values. Imputed systolic BP lies almost entirely
 between 105 and 145~mmHg, and PHQ-9 loses its long tail of severe scores.
+
+The imputer also did not meet its stopping criterion within 15 rounds, and even
+100 rounds do not reach it. Compared with a 100-round run, the imputed values of
+blood pressure, income, sleep and sedentary time differ on average by less than
+0.5\% of their standard deviation, and 35 of the 10,287 imputed discrete values
+change. Waist differs by 0.7~cm on average. The largest differences are in
+weight, height and BMI (on average 4.4~kg, 1.3~cm and 1.3~kg/m$^2$), which
+concern only about 400 participants, most of whom lack all three (338 of the 412
+without a weight). Overall statistics barely change (mean weight 82.33 vs.\
+82.34~kg), and the largest change in Table~\ref{tab:rmse} is 0.15~kg, for weight.
+The imputed body measurements of these participants should therefore be treated
+as approximate.
 
 \textit{Choice.} We use iterative imputation and add a binary
 \emph{was-missing} indicator for seven features: BMI, waist, systolic and
