@@ -1,0 +1,50 @@
+\section{Background and Related Work}
+\label{sec:related}
+
+From a data-mining perspective, identifying people with undiagnosed disease is a supervised classification problem with two constraints. First, the class labels are derived from laboratory values (Section~\ref{sec:dataset}), so these values cannot be used as features without leaking the label; a model may use only questionnaire and simple examination data. Second, the positive class is rare: only 4.5\% of the adults in our data have undiagnosed diabetes. Accuracy is therefore uninformative, and metrics such as the area under the ROC curve (AUC), recall, and precision are needed. This section reviews prior work in light of these constraints, following the techniques used in this project.
+
+\subsection{Rule-Based Risk Scores}
+
+Before machine learning (ML), screening relied on hand-crafted scoring rules, two of which were derived from NHANES. The ADA Risk Test \cite{Bang2009} adds points for six features (age, sex, family history of diabetes, high blood pressure, obesity, and physical activity) and refers a person for testing at 5 points or more. At this threshold it flags 35\% of adults and reaches a recall of 79\% with a precision of 10\%. SCORED \cite{Bang2007} applies the same idea to kidney disease with nine features.
+
+Such scores are essentially logistic regression models with rounded integer weights. They are easy to compute by hand and serve as natural baselines, but they are linear and cannot capture interactions between features. They also have practical limits on our data: two SCORED features (protein in urine and anemia) require a laboratory test, and the family history needed by the ADA test was not collected in the 2021--2023 release.
+
+\subsection{Classification and Ensemble Models}
+
+Table~\ref{tab:related} summarizes recent ML studies on non-laboratory NHANES features. For diabetes, the reported AUCs lie between about 0.77 and 0.82, and the best models outperform the rule-based scores only modestly; for example, a recent preprint reports an AUC of 0.820 for LightGBM against 0.783 for the ADA Risk Test \cite{Sun2026}. When Cichosz et al.\ compared five classifiers on the same data, the AUCs fell within the narrow range of 0.776--0.806 \cite{Cichosz2024}, which suggests that the choice of features and labels matters more than the choice of algorithm. Kidney disease is harder to predict: MERWACS, an XGBoost model on 12 features, reaches AUCs of only 0.68--0.73 \cite{Yoo2026}.
+
+\begin{table}[!t]
+\caption{Machine-Learning Studies Using Non-Laboratory NHANES Features}
+\label{tab:related}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{p{1.45cm}p{2.05cm}p{1.6cm}p{2.75cm}}
+\hline
+\textbf{Study} & \textbf{Data} & \textbf{Target} & \textbf{Model and result} \\
+\hline
+\raggedright Sun et al.\ \cite{Sun2026}\textsuperscript{a} & \raggedright 2017--2023, $n = 14{,}352$ & \raggedright Prediabetes or diabetes & \raggedright LightGBM, AUC 0.820 (ADA test: 0.783) \tabularnewline
+\raggedright Yoo et al.\ \cite{Yoo2025} & \raggedright Train: 1988--2018; test: 2021--2023 & \raggedright Prediabetes or diabetes & \raggedright Neural network, AUC 0.804, dropping to 0.773 on newer data \tabularnewline
+\raggedright Cichosz et al.\ \cite{Cichosz2024} & \raggedright 2005--2018, $n = 45{,}431$ & \raggedright Undiagnosed diabetes & \raggedright Random forest, three boosting methods, neural network: AUC 0.776--0.806 \tabularnewline
+\raggedright Liu et al.\ \cite{Liu2025} & \raggedright 1999--2020, $n = 11{,}815$ & \raggedright Undiagnosed diabetes & \raggedright H2O AutoML: recall 70\%, precision 64\% \tabularnewline
+\raggedright Yoo et al.\ \cite{Yoo2026} & \raggedright $\sim$30 years, $n = 9{,}534$; test: Korea NHANES & \raggedright Kidney disease & \raggedright XGBoost, AUC 0.68--0.73 \tabularnewline
+\hline
+\multicolumn{4}{l}{\scriptsize \textsuperscript{a}Preprint, not peer-reviewed.}
+\end{tabular}
+\end{table}
+
+Class imbalance is handled in different ways. Cichosz et al.\ included RUSBoost, which combines random undersampling with boosting \cite{Cichosz2024}, while Liu et al.\ used the H2O AutoML framework, which automates model selection and ensemble learning \cite{Liu2025}. Their evaluation, however, was done on a sample in which 19\% of the participants were positive, far above the 4.5\% in our data. Because precision depends on the class ratio, their precision of 64\% would be considerably lower in an unselected population. Resampling should therefore be applied to the training data only, with evaluation on the natural class distribution.
+
+\subsection{Evaluation Pitfalls}
+
+Three further issues limit how prior results can be compared and reused. First, the studies define the positive class differently (for example, diabetes only, or prediabetes and diabetes together), so their AUCs are not directly comparable. Second, most studies validate with random splits of pooled data, which hides changes over time. The only study we found that evaluated its model separately on the post-pandemic 2021--2023 release saw its AUC drop from 0.804 in internal validation to 0.773 on that release \cite{Yoo2025}, which may reflect a shift in the data distribution. Third, a model trained on all diabetes cases also sees people who already know their diagnosis and may have changed their weight, diet, or activity as a result. Such a model can partly learn these post-diagnosis changes instead of the signals of undetected disease.
+
+\subsection{Association Rules and Clustering}
+
+Unsupervised methods have been applied to these problems less often. Lee and Giraud-Carrier adapted association rule mining and clustering to extract patterns related to diabetes and high blood pressure from NHANES 1999--2008 \cite{LeeGiraud2013}. Ramezankhani et al.\ used association rule mining on 6,647 adults followed for 10--12 years in an Iranian cohort and extracted combinations of risk factors associated with developing type 2 diabetes \cite{Ramezankhani2015}.
+
+A common method for grouping people by lifestyle is latent class analysis, a model-based clustering method. Using a national U.S.\ survey of 35,322 adults aged 40--70, Cook et al.\ found groups such as ``obese and inactive'' and ``smoking and risky drinking,'' whose association with diabetes and high blood pressure differed by race and ethnicity \cite{Cook2022}. Data-driven diabetes subgroups, originally obtained by clustering, have also been applied to NHANES to follow subgroups among people who already have diabetes \cite{AntonioVilla2020}. These studies relate rules and clusters to the overall disease rate; we found none that compares the rate of undiagnosed cases across lifestyle-based clusters.
+
+\subsection{Positioning of This Study}
+
+This study differs from prior work in four ways. First, it builds one harmonized dataset from five NHANES releases (2011--2023), including the post-pandemic release, and studies diabetes and kidney disease with the same pipeline. Second, it restricts the features strictly to non-laboratory data. Third, in addition to predicting all laboratory-confirmed cases, it evaluates whether ensemble methods improve the detection of undiagnosed cases specifically. Fourth, it combines classification with association rule mining and clustering, and compares undiagnosed rates across the resulting subgroups.

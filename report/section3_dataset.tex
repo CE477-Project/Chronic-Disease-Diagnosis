@@ -1,0 +1,191 @@
+\section{Data Set Description}
+\label{sec:dataset}
+
+\subsection{Source and Survey Design}
+
+The data come from the National Health and Nutrition Examination Survey (NHANES), conducted by the National Center for Health Statistics (NCHS) of the U.S.\ Centers for Disease Control and Prevention (CDC) \cite{NHANES}. NHANES is a cross-sectional survey of the civilian, non-institutionalized U.S.\ population. Participants are selected with a complex, multistage probability design, and the data are released in two-year cycles. Each participant first completes a household interview and is then invited to a mobile examination center (MEC), where physical measurements are taken and blood and urine specimens are collected. All records of a participant are linked through a unique respondent sequence number (\texttt{SEQN}).
+
+We use five consecutive releases: 2011--2012, 2013--2014, 2015--2016, January 2017--March 2020, and August 2021--August 2023. The 2017--2020 release combines the 2017--2018 cycle with the partial 2019--2020 data collected before fieldwork was suspended because of the COVID-19 pandemic; its files carry the prefix \texttt{P\_}. Table~\ref{tab:meta} summarizes the metadata of the dataset.
+
+\begin{table}[!t]
+\caption{Metadata of the NHANES Data Used in This Study}
+\label{tab:meta}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{p{2.2cm}p{5.6cm}}
+\hline
+\textbf{Field} & \textbf{Value} \\
+\hline
+Name & \raggedright National Health and Nutrition Examination Survey (NHANES) \tabularnewline
+Publisher & \raggedright CDC, National Center for Health Statistics \tabularnewline
+Design & \raggedright Cross-sectional, multistage probability sample, nationally representative \tabularnewline
+Population & \raggedright U.S.\ civilian, non-institutionalized population \tabularnewline
+Releases used & \raggedright 2011--12, 2013--14, 2015--16, 2017--Mar.\ 2020, 2021--23 \tabularnewline
+Components & \raggedright Demographics, examination, laboratory, questionnaire, dietary \tabularnewline
+File format & \raggedright SAS transport (\texttt{.xpt}), one file per topic and cycle \tabularnewline
+Linkage key & \raggedright \texttt{SEQN} (unique respondent identifier) \tabularnewline
+Unit of analysis & \raggedright One participant (one row per person) \tabularnewline
+Access & \raggedright Public, no registration required \tabularnewline
+License & \raggedright U.S.\ public domain \tabularnewline
+Accessed & \raggedright 6 October 2026 \tabularnewline
+\hline
+\end{tabular}
+\end{table}
+
+\subsection{Files and Attributes}
+
+From each release we downloaded the 20 data files listed in Table~\ref{tab:components}, i.e., 100 files in total. Blood pressure appears under two file names because the measurement protocol changed: it was measured by auscultation (\texttt{BPX}) until 2016 and with an oscillometric device (\texttt{BPXO}) from 2017 onward. After the files of each release were merged on \texttt{SEQN} and the five releases were stacked, the pooled table contains 57,395 rows and 877 distinct attributes (excluding \texttt{SEQN}). Of these attributes, 868 are numeric and 9 are character fields (e.g., bedtimes in the sleep questionnaire and the arm used for blood pressure measurement). Most numeric attributes are coded categories rather than measurements: 540 of the 868 numeric attributes (62\%) take at most ten distinct values, such as 1 = yes, 2 = no, 7 = refused, and 9 = don't know.
+
+\begin{table}[!t]
+\caption{Data Files and Attributes by Survey Component (Union of Five Releases)}
+\label{tab:components}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{p{1.7cm}p{2.15cm}rp{3.1cm}}
+\hline
+\textbf{Component} & \textbf{Files per release} & \textbf{Attr.} & \textbf{Main contents} \\
+\hline
+Demographics & \raggedright \texttt{DEMO} & 56 & \raggedright Age, sex, race/ethnicity, education, income-to-poverty ratio, survey weights \tabularnewline
+Examination & \raggedright \texttt{BMX}, \texttt{BPX}/\texttt{BPXO} & 64 & \raggedright Weight, height, BMI, waist circumference, blood pressure \tabularnewline
+Laboratory & \raggedright \texttt{GHB}, \texttt{GLU}, \texttt{TCHOL}, \texttt{BIOPRO}, \texttt{ALB\_CR} & 60 & \raggedright HbA1c, fasting glucose, total cholesterol, serum biochemistry (incl.\ creatinine), urine albumin and creatinine \tabularnewline
+Questionnaire & \raggedright \texttt{DIQ}, \texttt{KIQ\_U}, \texttt{BPQ}, \texttt{MCQ}, \texttt{SMQ}, \texttt{PAQ}, \texttt{ALQ}, \texttt{SLQ}, \texttt{DPQ}, \texttt{DBQ}, \texttt{WHQ} & 525 & \raggedright Diagnosed conditions, family history, smoking, physical activity, alcohol, sleep, depression (PHQ-9), diet behavior, weight history \tabularnewline
+Dietary & \raggedright \texttt{DR1TOT} & 172 & \raggedright 24-hour dietary recall totals (energy, sugar, fiber, sodium, fat) \tabularnewline
+\hline
+\textbf{Total} & \textbf{20} & \textbf{877} & \\
+\hline
+\end{tabular}
+\end{table}
+
+The number of attributes differs between releases (Table~\ref{tab:cycles}), from 721 in 2015--2016 to 403 in 2021--2023, because questionnaires were revised over time. For example, the sleep-duration variable was renamed in 2015, the alcohol questions were restructured in 2017, the physical activity questions were replaced in 2021--2023, and the family history of diabetes was not collected in 2021--2023. These changes require harmonization before the releases can be analyzed together, which is addressed in Section~IV.
+
+\subsection{Instances}
+
+Table~\ref{tab:cycles} reports the number of instances per release. The pooled data contain 57,395 participants of all ages. Since the clinical definitions of diabetes and CKD, as well as several of the questionnaires we use, refer to adults, our study population consists of the 34,089 participants aged 20 years or older. Of these, 30,989 (90.9\%) attended the MEC examination, 29,461 have an HbA1c measurement, and 28,237 have both serum creatinine and urine albumin-to-creatinine ratio (ACR) measurements.
+
+\begin{table}[!t]
+\caption{Instances and Attributes per NHANES Release}
+\label{tab:cycles}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrr}
+\hline
+\textbf{Release} & \textbf{Particip.} & \textbf{Adults} & \textbf{Examined} & \textbf{HbA1c} & \textbf{Attr.} \\
+ & & \textbf{($\geq$20 y)} & \textbf{adults} & \textbf{adults} & \\
+\hline
+2011--2012 & 9,756 & 5,560 & 5,319 & 5,020 & 662 \\
+2013--2014 & 10,175 & 5,769 & 5,588 & 5,392 & 716 \\
+2015--2016 & 9,971 & 5,719 & 5,474 & 5,201 & 721 \\
+2017--2020\textsuperscript{a} & 15,560 & 9,232 & 8,544 & 8,081 & 533 \\
+2021--2023 & 11,933 & 7,809 & 6,064 & 5,767 & 403 \\
+\hline
+\textbf{Total} & \textbf{57,395} & \textbf{34,089} & \textbf{30,989} & \textbf{29,461} & \textbf{877}\textsuperscript{b} \\
+\hline
+\multicolumn{6}{l}{\scriptsize \textsuperscript{a}January 2017--March 2020 (pre-pandemic). \textsuperscript{b}Distinct attributes across releases.}
+\end{tabular}
+\end{table}
+
+\subsection{Population Characteristics}
+
+The mean age of the adults is 50.7 years (SD 17.8), and 52.4\% are female. By race and ethnicity, 41.5\% are non-Hispanic White, 21.4\% non-Hispanic Black, 11.5\% Mexican American, 10.5\% other Hispanic, 10.8\% non-Hispanic Asian, and 4.4\% of other or multiple races. Regarding education, 8.2\% completed less than 9th grade, 11.6\% 9th--11th grade, 22.6\% high school, 30.7\% some college or an associate degree, and 26.9\% a college degree or higher. Because NHANES oversamples certain population subgroups by design, these unweighted proportions differ from those of the U.S.\ population. Unless stated otherwise, all statistics in this report are unweighted. Table~\ref{tab:descriptive} summarizes the main continuous variables.
+
+\begin{table}[!t]
+\caption{Descriptive Statistics of Continuous Variables (Adults Aged $\geq$20 Years, $N = 34{,}089$)}
+\label{tab:descriptive}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2.4pt}
+\begin{tabular}{lrrrr}
+\hline
+\textbf{Variable} & \textbf{$n$} & \textbf{Mean (SD)} & \textbf{Median [IQR]} & \textbf{Miss.\ \%} \\
+\hline
+Age (years) & 34,089 & 50.7 (17.8) & 51 [35--65] & 0.0 \\
+Income/poverty ratio & 29,778 & 2.58 (1.65) & 2.21 [1.13--4.26] & 12.6 \\
+BMI (kg/m$^2$) & 30,514 & 29.5 (7.3) & 28.3 [24.5--33.1] & 10.5 \\
+Waist (cm) & 29,181 & 100.1 (16.8) & 98.6 [88.1--110.1] & 14.4 \\
+Systolic BP (mmHg) & 29,286 & 124.1 (18.6) & 121.3 [111.3--134.0] & 14.1 \\
+HbA1c (\%) & 29,461 & 5.81 (1.13) & 5.5 [5.3--5.9] & 13.6 \\
+FPG (mg/dL)\textsuperscript{a} & 14,711 & 110.9 (36.9) & 101 [94--112] & 56.8 \\
+Total chol.\ (mg/dL) & 28,831 & 188.9 (41.8) & 186 [160--214] & 15.4 \\
+Creatinine (mg/dL) & 28,690 & 0.90 (0.47) & 0.85 [0.71--1.00] & 15.8 \\
+eGFR\textsuperscript{b} & 28,690 & 93.7 (22.7) & 96.4 [79.7--110.3] & 15.8 \\
+Urine ACR (mg/g) & 30,243 & 50.6 (636.0) & 7.6 [4.9--14.6] & 11.3 \\
+\hline
+\multicolumn{5}{l}{\scriptsize \textsuperscript{a}Fasting plasma glucose, fasting subsample. \textsuperscript{b}mL/min/1.73\,m$^2$ (CKD-EPI 2021).}
+\end{tabular}
+\end{table}
+
+\subsection{Target Variables and Class Distribution}
+
+Disease status is defined from laboratory measurements using clinical criteria. An adult is classified as having \emph{diabetes} if HbA1c $\geq$ 6.5\%, fasting plasma glucose $\geq$ 126 mg/dL, or a physician has previously diagnosed diabetes \cite{ADA2025}. Diabetes is \emph{undiagnosed} if the laboratory criteria are met but no prior diagnosis is reported. Adults without diabetes whose HbA1c is between 5.7\% and 6.4\% are classified as having \emph{prediabetes}. \emph{CKD} is defined as an estimated glomerular filtration rate (eGFR) below 60 mL/min/1.73\,m$^2$, computed with the race-free CKD-EPI 2021 creatinine equation \cite{Inker2021}, or an ACR of at least 30 mg/g \cite{KDIGO2024}. A participant with CKD is considered \emph{unaware} if they did not report having been told that they have weak or failing kidneys. Table~\ref{tab:targets} shows the resulting class distributions.
+
+\begin{table}[!t]
+\caption{Class Distribution of the Target Variables (Adults Aged $\geq$20 Years)}
+\label{tab:targets}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrr}
+\hline
+\textbf{Class} & \textbf{$n$} & \textbf{\%} \\
+\hline
+\multicolumn{3}{l}{\textit{Glycemic status} ($N = 29{,}461$ with HbA1c)} \\
+\quad Normal & 16,818 & 57.1 \\
+\quad Prediabetes & 7,137 & 24.2 \\
+\quad Diagnosed diabetes & 4,188 & 14.2 \\
+\quad Undiagnosed diabetes & 1,318 & 4.5 \\
+\quad \textit{Undiagnosed share of all diabetes} & \textit{1,318 / 5,506} & \textit{23.9} \\
+\hline
+\multicolumn{3}{l}{\textit{Kidney status} ($N = 28{,}237$ with eGFR and ACR)} \\
+\quad No CKD & 23,293 & 82.5 \\
+\quad CKD & 4,944 & 17.5 \\
+\quad\quad eGFR $<$ 60 & -- & 7.8 \\
+\quad\quad ACR $\geq$ 30 mg/g & -- & 12.6 \\
+\quad \textit{Unaware share of all CKD} & \textit{4,278 / 4,944} & \textit{86.5} \\
+\hline
+\end{tabular}
+\end{table}
+
+The classes are clearly imbalanced, since undiagnosed diabetes accounts for only 4.5\% of the adults with an HbA1c measurement. The share of undiagnosed cases among adults with diabetes has also changed little over time: it was 26.9\% in 2011--2012 and 22.1\% in 2021--2023, with values of 24.1\%, 22.9\%, and 24.1\% in the releases in between.
+
+\subsection{Missing Values}
+
+Table~\ref{tab:missing} lists the percentage of missing values for the main study variables among adults. Codes for ``refused'' and ``don't know'' (e.g., 7, 9, 77, 99) are counted as missing. Age, sex, race/ethnicity, education, the three diagnosis questions (diabetes, kidney disease, and hypertension), smoking status, leisure-time physical activity, sedentary time, and sleep duration have less than 1.5\% missing values in every release and are therefore not listed.
+
+Across the 24 study variables (the 13 in Table~\ref{tab:missing} and the 11 listed above), 10.5\% of the cells are missing. For the 18 core variables planned for modeling, which exclude fasting glucose, drinks per day, energy intake, family history, and the kidney and hypertension diagnosis questions, this share is 7.1\%. Most of the missing values are explained by how the survey is conducted. Fasting glucose is measured only in a morning fasting subsample, 9.1\% of the adults completed the interview but not the examination, and the family history of diabetes was not asked in 2021--2023. Examination and laboratory coverage is also lower in 2021--2023. When only examined adults are considered, 3.2\% of the core cells are missing, and 21,580 participants (69.6\%) have complete data on all core variables.
+
+\begin{table}[!t]
+\caption{Missing Values (\%) by Release (Adults Aged $\geq$20 Years)}
+\label{tab:missing}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{lrrrrrr}
+\hline
+\textbf{Variable} & \textbf{All} & \textbf{11--12} & \textbf{13--14} & \textbf{15--16} & \textbf{17--20} & \textbf{21--23} \\
+\hline
+Income-to-poverty & 12.6 & 8.9 & 7.9 & 11.1 & 15.2 & 16.9 \\
+BMI & 10.5 & 5.8 & 4.3 & 5.5 & 9.2 & 23.5 \\
+Waist circumference & 14.4 & 10.5 & 8.6 & 10.5 & 12.7 & 26.2 \\
+Systolic BP & 14.1 & 8.8 & 6.6 & 7.1 & 17.2 & 24.9 \\
+HbA1c & 13.6 & 9.7 & 6.5 & 9.1 & 12.5 & 26.1 \\
+Fasting glucose & 56.8 & 55.6 & 55.4 & 57.1 & 56.6 & 58.9 \\
+Total cholesterol & 15.4 & 11.6 & 7.4 & 9.8 & 14.2 & 29.6 \\
+Serum creatinine & 15.8 & 12.1 & 7.6 & 10.0 & 14.6 & 30.3 \\
+Urine ACR & 11.3 & 6.5 & 5.2 & 6.5 & 9.9 & 24.3 \\
+Drinks per day\textsuperscript{a} & 22.9 & 26.1 & 21.1 & 21.9 & 13.7 & 33.3 \\
+PHQ-9 score\textsuperscript{a} & 18.8 & 16.6 & 12.4 & 14.5 & 14.6 & 33.3 \\
+Energy intake (24 h) & 19.7 & 13.7 & 12.5 & 12.3 & 16.5 & 38.6 \\
+Family history of diabetes & 24.3 & 1.9 & 2.0 & 1.9 & 1.4 & 100.0 \\
+\hline
+\multicolumn{7}{l}{\scriptsize \textsuperscript{a}Derived variable; questions skipped by design are not counted as missing.}
+\end{tabular}
+\end{table}
+
+\subsection{Data Quality}
+
+To verify the download and merging steps, we compared the value distribution of every downloaded variable with the official frequency tables in the CDC codebooks. Of the 3,007 variables with published frequencies, 3,004 match exactly. The other three describe the tar, nicotine, and carbon monoxide content of the reported cigarette brand in 2011--2012; for these variables the CDC data file itself is inconsistent with its codebook, and they are not used in this study. For the 30 variables without published frequencies, we checked internal consistency instead, for example that BMI equals weight divided by squared height.
+
+Two further properties of the data are taken into account in the following sections. Age is top-coded at 80 years (2,298 adults) and the income-to-poverty ratio at 5, and some laboratory variables contain very high values, such as ACR up to 92,500 mg/g.
