@@ -1,0 +1,365 @@
+%% ============================================================
+%% Sine Oyku Yasar -- discretization, normalization and standardization,
+%% one-hot encoding, PCA (Sec. IV)
+%% Source: notebooks/02d_preprocessing_oyku.ipynb
+%% Placement: Section IV, after \subsection{Feature Selection} and before
+%%   \subsection{Data Augmentation} (karya_preprocessing.tex). These
+%%   subsections use the 17 features selected there.
+%% Figures to upload to Overleaf:
+%%   figures/02d_discretization_prevalence.png, figures/02d_sbp_binning_comparison.png,
+%%   figures/02d_scaling_before_after.png, figures/02d_onehot_codes_vs_columns.png,
+%%   figures/02d_pca_scree.png, figures/02d_pca_2d.png, figures/02d_pca_3d.png
+%% References used (added to references.bib): WHO2000, Whelton2018, NCEP2002,
+%%   Wilson1927, Newcombe1998; Bang2009 is already there.
+%% ============================================================
+
+
+\subsection{Discretization}
+\label{sec:discretization}
+
+\textit{Method.} Discretization replaces a numeric feature with a few ordered
+groups. Detail inside each group is lost, but the groups are easy to interpret,
+they are required by methods that accept only categorical data (e.g.,
+association rules), and clinical risk scores such as the ADA Risk Test are
+defined on them. Four features are discretized with cut-offs from the clinical
+literature (Table~\ref{tab:bins}): age in the bands of the ADA Risk Test
+\cite{Bang2009}, BMI in the six WHO classes \cite{WHO2000}, waist
+circumference with the sex-specific ATP~III cut-offs \cite{NCEP2002}, and
+blood pressure in the four ACC/AHA~2017 categories \cite{Whelton2018}. The
+blood-pressure category uses both readings, and the higher of the systolic and
+diastolic level decides. Intervals include their lower bound (e.g., a BMI of
+25.0 is overweight). The binned features are added as new columns and the
+continuous ones are kept. The imputed data of the 30,989 examined adults are
+used, so every adult receives a group. BMI is not among the 17 selected
+features (Section~\ref{sec:selection}); it is binned because the WHO classes
+are the standard example of clinical binning.
+
+\textit{Results.} Table~\ref{tab:bins} gives the size of each group and its
+diabetes and CKD prevalence, and Fig.~\ref{fig:bins} shows the prevalences
+with 95\% Wilson confidence intervals \cite{Wilson1927}. Only 26.2\% of the
+adults have a normal BMI and 39.8\% are obese; 58.9\% have a high-risk waist.
+For 3,054 adults (9.9\%), the diastolic reading sets the blood-pressure
+category, so a rule based on systolic pressure alone would place them too low.
+Because the category comes from a single examination, it describes the
+blood pressure at the visit and is not a diagnosis of hypertension.
+
+All four groupings show clear gradients. Diabetes rises from 4.2\% below age
+40 to 31.2\% at 60 or older, and CKD more than doubles from 50--59 (14.9\%)
+to 60 or older (32.2\%), in line with the decline of kidney function with
+age. Diabetes rises at every step from normal BMI (9.0\%) to obesity class III
+(33.9\%), and this is not an age effect, since adults in class III are younger
+on average (48.2 years) than overweight adults (52.3). The CKD gradient across
+BMI classes is much flatter. A high-risk waist goes with 2.6 times the
+diabetes rate of a normal waist (25.0\% vs.\ 9.6\%). CKD jumps at stage~2
+blood pressure (34.1\%, 3.2 times the normal group), but part of this gradient
+is age: adults in stage~2 are 61.5 years old on average against 43.2 in the
+normal group. The small underweight group (n~=~472) has a CKD rate of 19.0\%
+with a wide interval; low weight may be a consequence of illness rather than
+a cause.
+
+\begin{table}[!t]
+\caption{Clinical Groups: Size and Prevalence (Examined Adults, $N = 30{,}989$)}
+\label{tab:bins}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrr}
+\hline
+\textbf{Group} & \textbf{$n$} & \textbf{\%} & \textbf{Diabetes \%} & \textbf{CKD \%} \\
+\hline
+\multicolumn{5}{l}{\textit{Age (years), ADA bands \cite{Bang2009}}} \\
+\quad $<$40 & 9,776 & 31.5 & 4.2 & 6.4 \\
+\quad 40--49 & 4,951 & 16.0 & 13.9 & 9.7 \\
+\quad 50--59 & 5,068 & 16.4 & 23.2 & 14.9 \\
+\quad $\geq$60 & 11,194 & 36.1 & 31.2 & 32.2 \\
+\multicolumn{5}{l}{\textit{BMI (kg/m$^2$), WHO \cite{WHO2000}}} \\
+\quad Underweight ($<$18.5) & 472 & 1.5 & 4.4 & 19.0 \\
+\quad Normal (18.5--24.9) & 8,110 & 26.2 & 9.0 & 14.0 \\
+\quad Overweight (25--29.9) & 10,076 & 32.5 & 16.4 & 16.5 \\
+\quad Obese I (30--34.9) & 6,599 & 21.3 & 24.4 & 19.8 \\
+\quad Obese II (35--39.9) & 3,144 & 10.1 & 28.3 & 20.6 \\
+\quad Obese III ($\geq$40) & 2,588 & 8.4 & 33.9 & 22.3 \\
+\multicolumn{5}{l}{\textit{Waist, ATP III \cite{NCEP2002}}} \\
+\quad Normal & 12,724 & 41.1 & 9.6 & 12.7 \\
+\quad High risk (M $>$102, F $>$88 cm) & 18,265 & 58.9 & 25.0 & 20.8 \\
+\multicolumn{5}{l}{\textit{Blood pressure (mmHg), ACC/AHA 2017 \cite{Whelton2018}}} \\
+\quad Normal ($<$120 and $<$80) & 13,405 & 43.3 & 11.6 & 10.7 \\
+\quad Elevated (120--129 and $<$80) & 5,044 & 16.3 & 20.8 & 15.8 \\
+\quad Stage 1 (130--139 or 80--89) & 6,669 & 21.5 & 22.6 & 18.4 \\
+\quad Stage 2 ($\geq$140 or $\geq$90) & 5,871 & 18.9 & 28.7 & 34.1 \\
+\hline
+All adults & 30,989 & 100 & 18.7 & 17.5 \\
+\hline
+\end{tabular}
+\end{table}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.85\textwidth]{figures/02d_discretization_prevalence.png}
+\caption{Diabetes and CKD prevalence in each clinical group, with 95\% Wilson
+confidence intervals. Dashed lines mark the prevalence among all examined
+adults; $n$ is the number of adults in each group.}
+\label{fig:bins}
+\end{figure*}
+
+\textit{Clinical vs.\ data-driven bins.} To show why clinical cut-offs are
+used, systolic blood pressure is also divided into four bins by two
+data-driven methods (Fig.~\ref{fig:sbpbins}). \emph{Equal-width} binning
+splits the observed range (65--235~mmHg) into four intervals of the same
+length, with cut-offs at 107, 150 and 192~mmHg. Because the outliers were kept
+(Section~\ref{sec:outliers}), they decide where the cut-offs fall: the middle
+bin holds 76.0\% of the adults and hides the rise in risk between 120 and
+140~mmHg, while the top bin holds only 124 adults (0.4\%), whose CKD rate of
+68.0\% rests on very few people. \emph{Equal-frequency} binning places the
+cut-offs at the quartiles (111, 121 and 134~mmHg), so each bin holds about a
+quarter of the adults. The bins are balanced, but two of them cover the low
+range, where the risk barely changes (CKD 10.6\% and 10.9\%), and the cut-offs
+have no clinical meaning and would change with every new sample. The clinical
+cut-offs (120, 130 and 140~mmHg) give unequal bins (46.0\% below 120~mmHg), but
+every step marks a real increase in CKD (10.7\%, 14.5\%, 22.4\% and 36.4\%)
+and diabetes (11.9\% to 30.0\%), and they can be compared with other studies.
+We therefore keep the clinical bins.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.9\textwidth]{figures/02d_sbp_binning_comparison.png}
+\caption{Systolic blood pressure divided into four bins by clinical
+(ACC/AHA~2017), equal-width and equal-frequency cut-offs. Top: distribution and
+cut-offs. Bottom: diabetes and CKD prevalence and the share of adults in each
+bin.}
+\label{fig:sbpbins}
+\end{figure*}
+
+
+\subsection{Normalization and Standardization}
+\label{sec:scaling}
+
+\textit{Method.} The numeric features have very different ranges: the
+income-to-poverty ratio runs from 0 to 5, systolic blood pressure from 65 to
+235~mmHg. Methods based on distances or variances, such as $k$-nearest
+neighbours, the SMOTE-style interpolation (Section~\ref{sec:augmentation}) and
+PCA (Section~\ref{sec:pca}), would be dominated by the features with the
+largest numbers. We compare three scalers on the six numeric features of the
+selected set (age, income-to-poverty ratio, waist, systolic and diastolic
+blood pressure, sleep). \emph{Min-max normalization}, $(x - \min)/(\max -
+\min)$, maps each feature to $[0, 1]$. \emph{Z-score standardization}, $(x -
+\bar{x})/s$, gives each feature mean 0 and standard deviation 1. \emph{Robust
+scaling}, $(x - \mathrm{median})/\mathrm{IQR}$, uses statistics that extreme
+values do not affect, which matters because no outliers were removed. Binary
+features are already 0/1 and are not scaled. The scalers are fitted on all
+examined adults; when models are evaluated, they will be refitted on the
+training data only.
+
+\textit{Results.} Fig.~\ref{fig:scaling} shows systolic blood pressure, which is
+right-skewed with outliers, and age, which is bounded and top-coded. In both
+rows, the histogram has the same shape under every method, including the long
+tail of systolic pressure and the spike at the age top-code of 80. Scaling is
+a linear change of units: the order of the adults and all correlations are
+unchanged, and skewness, outliers and top-coding remain. The methods differ in
+which values decide the new scale. Under min-max, the few extreme systolic
+values take up the upper part of the range, and 98\% of the adults are
+squeezed between 0.16 and 0.68; age, in contrast, fills the whole range
+evenly. As a result, the standard deviation of age (0.29) and of the
+income-to-poverty ratio (0.32) is about three times that of systolic (0.11)
+and diastolic pressure (0.08), so in a distance-based method these two
+features would count three times as much. Z-score gives every feature the
+same variance, but the ranges still differ: blood pressure reaches about $\pm
+6$ because of its outliers, while age and income stay within $\pm 1.7$
+because of the top-coding. Robust scaling gives the middle half of the adults
+the same width in every feature and keeps the extremes (systolic pressure up
+to 5.0).
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/02d_scaling_before_after.png}
+\caption{Systolic blood pressure (top) and age (bottom) before scaling and after
+min-max normalization, z-score standardization and robust scaling. The shaded
+band contains the middle 98\% of the adults; the vertical line marks the
+median.}
+\label{fig:scaling}
+\end{figure*}
+
+\textit{Decision.} Min-max normalization is the least suitable choice for
+systolic and diastolic pressure and waist, whose outliers set the scale. We
+use z-score standardization before PCA, which works with variances, and
+recommend z-score or robust scaling for distance-based models.
+
+
+\subsection{One-Hot Encoding}
+\label{sec:encoding}
+
+\textit{Method.} Race/ethnicity and marital status are nominal features that
+NHANES stores as codes (race: 1, 2, 3, 4, 6 and 7). Used as numbers, these
+codes would impose a false order and false distances, as if non-Hispanic Asian
+adults (code 6) were ``twice'' non-Hispanic White adults (code 3). One-hot
+encoding replaces each nominal feature with one 0/1 column per category. If all
+$k$ columns are kept, they sum to 1 in every row and are perfectly collinear
+with the intercept of a linear or logistic regression (the dummy-variable
+trap). We therefore drop the column of the largest category, which becomes the
+reference: non-Hispanic White (12,638 adults) for race and married or living
+with a partner (17,798) for marital status. On our data, an intercept with all
+six race columns has 7 columns but rank 6; without the reference column the
+matrix has full rank. The encoder learns the categories in a fit step, so new
+data would receive exactly the same columns. The result is 7 new columns, and
+the 17 selected features become 22 columns. The ordered groups of
+Section~\ref{sec:discretization} are not one-hot encoded, because their order
+carries meaning.
+
+\textit{Results.} Fig.~\ref{fig:onehot} compares the two representations. When
+race is used as a numeric code, the group prevalences zigzag across the codes
+(diabetes 22.9\%, 20.1\%, 15.6\%, 22.3\%, 17.3\% and 19.0\% for codes 1 to 7),
+and a model can only fit one straight line through them. This line is almost
+flat ($-0.34$ percentage points per code unit for diabetes) and predicts
+17.5--19.5\% for every group, missing differences of up to 7.3 points. It would
+also change if the groups had been numbered differently. With one-hot columns,
+each group gets its own effect relative to the reference. Compared with
+non-Hispanic White adults, all other groups have more diabetes (Mexican
+American $+7.3$, non-Hispanic Black $+6.6$ points), but most have less CKD
+(non-Hispanic Asian $-5.7$, other Hispanic $-4.0$); only non-Hispanic Black
+adults have more of both. Such effects in opposite directions cannot be
+expressed by a single code. Adults who are widowed, divorced or separated have
+7.0 points more diabetes and 11.3 points more CKD than married adults. These
+are crude differences, and part of them reflects age: non-Hispanic White adults
+are the oldest racial group (53.7 years on average), and widowed, divorced or
+separated adults are 61.1 years old on average. A model that includes age and
+the one-hot columns can separate these effects.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.9\textwidth]{figures/02d_onehot_codes_vs_columns.png}
+\caption{(a) Diabetes and CKD prevalence of each race/ethnicity group against
+its NHANES code, with the straight line fitted when the code is used as a
+number. (b) Prevalence difference between each one-hot group and the reference
+group, with 95\% confidence intervals (Newcombe's method \cite{Newcombe1998}).}
+\label{fig:onehot}
+\end{figure*}
+
+
+\subsection{Principal Component Analysis}
+\label{sec:pca}
+
+\textit{Method.} Principal component analysis (PCA) finds new, uncorrelated
+axes, the principal components, ordered by the share of the total variance
+they explain; the weights of the features (loadings) show what each component
+means. We apply PCA to the six numeric features of the selected set and, for
+comparison, to all ten numeric features. Binary and one-hot columns are not
+included, because PCA assumes continuous variables. The features are z-score
+standardized first (Section~\ref{sec:scaling}). The scaler and PCA are fitted
+on the training part of the stratified 80/20 split used for data augmentation
+(Section~\ref{sec:augmentation}), re-created with the same settings (23,568
+training adults, 4,405 with diabetes), and the figures show these training
+adults. The outcome labels are used only to colour the plots.
+
+\textit{Explained variance.} For the six features, PC1 explains 29.0\% of the
+variance and the next four components almost the same amount each (18.2\%,
+17.2\%, 15.6\% and 14.4\%; Table~\ref{tab:pca} and Fig.~\ref{fig:scree}). Four
+components reach 80.0\%. This flat scree plot shows that the six features are
+largely independent of each other, in line with the weak correlations in
+Section~\ref{sec:correlation}, so PCA cannot compress them much: the first two
+components keep only 47.1\% of the variance. For the ten features, PC1 explains
+a similar share (29.8\%), but the last two components explain only 0.6\% and
+0.06\%. These are combinations of BMI, weight, height and waist that hardly
+vary, because BMI is computed from weight and height and waist is almost
+predictable from them. PCA thus finds, without using the outcomes, the same
+redundancy that led to the removal of weight, BMI and height in
+Section~\ref{sec:selection}.
+
+\textit{Loadings.} For the six features, PC1 is a blood-pressure, age and waist
+axis (systolic BP 0.65, diastolic BP 0.49, age 0.46, waist 0.36), PC2 contrasts
+older adults who sleep longer with adults who have a higher diastolic pressure,
+which falls after about age 60 while systolic pressure keeps rising, and PC3 is
+almost entirely the income-to-poverty ratio (0.93). For the ten features, PC1
+becomes a pure body-size axis (weight 0.56, waist 0.55, BMI 0.53) and age
+almost disappears from it (0.05); blood pressure and age move to PC2.
+
+\begin{table}[!t]
+\caption{PCA: Explained Variance and Loadings of the First Three Components
+(z-scored, Training Adults, $N = 23{,}568$)}
+\label{tab:pca}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrr}
+\hline
+\textbf{Feature} & \textbf{PC1} & \textbf{PC2} & \textbf{PC3} \\
+\hline
+\multicolumn{4}{l}{\textit{6 numeric features (selected set)}} \\
+\quad Age & 0.46 & 0.55 & 0.15 \\
+\quad Income/poverty & 0.00 & 0.11 & 0.93 \\
+\quad Waist & 0.36 & $-$0.11 & $-$0.19 \\
+\quad Systolic BP & 0.65 & 0.01 & $-$0.02 \\
+\quad Diastolic BP & 0.49 & $-$0.48 & 0.04 \\
+\quad Sleep & 0.02 & 0.67 & $-$0.27 \\
+\quad \textit{Explained variance (\%)} & 29.0 & 18.2 & 17.2 \\
+\hline
+\multicolumn{4}{l}{\textit{10 numeric features (all)}} \\
+\quad Age & 0.05 & 0.54 & $-$0.01 \\
+\quad Income/poverty & 0.00 & $-$0.08 & 0.59 \\
+\quad BMI & 0.53 & $-$0.06 & $-$0.26 \\
+\quad Waist & 0.55 & $-$0.01 & $-$0.15 \\
+\quad Height & 0.17 & $-$0.26 & 0.51 \\
+\quad Weight & 0.56 & $-$0.17 & 0.00 \\
+\quad Systolic BP & 0.14 & 0.66 & 0.19 \\
+\quad Diastolic BP & 0.19 & 0.36 & 0.33 \\
+\quad Sedentary time & 0.11 & $-$0.15 & 0.36 \\
+\quad Sleep & $-$0.05 & 0.12 & $-$0.19 \\
+\quad \textit{Explained variance (\%)} & 29.8 & 16.1 & 12.9 \\
+\hline
+\multicolumn{4}{l}{\scriptsize Signs are arbitrary; the largest loading of each component is positive.}
+\end{tabular}
+\end{table}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.8\textwidth]{figures/02d_pca_scree.png}
+\caption{Scree plots: variance explained by each principal component (bars)
+and cumulative variance (line) for the six numeric features of the selected
+set (left) and all ten numeric features (right). The dashed line marks 80\%.}
+\label{fig:scree}
+\end{figure*}
+
+\textit{Visualization.} Fig.~\ref{fig:pca2d} shows the training adults on the
+first two components. In the biplot, systolic pressure points along PC1, sleep
+along PC2 and age between them. Adults with and without diabetes or CKD form one
+overlapping cloud without separate clusters: the cases lie mostly in the right
+half, but many adults without the disease are there as well. In two dimensions
+no line could separate the classes. The hexbin maps show a clear gradient
+instead. Prevalence is close to 0\% on the left (low blood pressure, young,
+small waist) and reaches 40--60\% in the upper right (high blood pressure,
+older). From the lowest to the highest fifth of PC1, diabetes rises from 3.5\%
+to 31.5\% and CKD from 7.0\% to 34.8\%. PCA never saw the labels, so PC1 is a
+risk axis only because it combines features that are related to both
+diseases. CKD is concentrated further up, where age is high.
+Fig.~\ref{fig:pca3d} adds PC3, which together with PC1 and PC2 explains
+64.3\% of the variance. PC3 is almost entirely income, and the cases are spread
+along it like the other adults, so the third dimension adds no separation.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.85\textwidth]{figures/02d_pca_2d.png}
+\caption{First two principal components of the six numeric features (training
+adults). Top: biplot of 2,000 randomly sampled adults, coloured by diabetes
+(left) and CKD (right); arrows show the loadings (stretched for visibility).
+Bottom: prevalence of diabetes (left) and CKD (right) in each hexagon, for all
+training adults with a known label (hexagons with fewer than 15 adults are
+hidden).}
+\label{fig:pca2d}
+\end{figure*}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.85\textwidth]{figures/02d_pca_3d.png}
+\caption{First three principal components of the six numeric features for
+2,000 randomly sampled training adults, coloured by diabetes (left) and CKD
+(right).}
+\label{fig:pca3d}
+\end{figure*}
+
+\textit{Summary.} The six selected numeric features are largely independent,
+so PCA does not reduce them to a few components. Its main uses here are to
+visualise where the risk lies and to confirm the redundancy of the body-size
+features in the full set. Diabetes and CKD are most common in one region of
+the feature space but do not form separate groups, which indicates that
+classifiers based on these features will separate the classes only partly.
+In the modelling stage, the scaler and PCA will be refitted within each
+training set.
