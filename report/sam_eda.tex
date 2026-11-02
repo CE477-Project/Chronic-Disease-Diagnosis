@@ -1,0 +1,402 @@
+%% ============================================================
+%% Sam -- attribute types and exploratory data analysis (Sec. III)
+%% Source: notebooks/02c_exploratory_analysis_sam.ipynb
+%% Figures to upload to Overleaf:
+%%   figures/02c_ordinal_histograms.png, figures/02c_prevalence_by_group.png,
+%%   figures/02c_status_stacked.png, figures/02c_scatter_pairs.png,
+%%   figures/02c_trends_by_cycle.png, figures/02c_distributions_by_outcome.png
+%%   (figures/02c_scatter_matrix.png is an overview in the notebook only)
+%% New references in references.bib: Kroenke2001, Brown2001, Ostchega2021
+%% Labels used here all start with sec:eda, fig:eda or tab:eda.
+%% ============================================================
+
+
+%% ---- (A) Section III: append to the END of "Files and Attributes" ----
+%% (the assignment asks for the types of the attributes)
+
+From the downloaded files, 21 non-laboratory features are constructed for all
+34,089 adults (Section~\ref{sec:prep} describes the harmonization).
+Table~\ref{tab:edaattributes} lists each feature with its type, coding, NHANES
+source variable and share of missing values. Ten features are numeric, three
+ordinal, two nominal and six binary; seven come from the demographic interview,
+six from the physical examination and eight from questionnaires. The four
+laboratory values (HbA1c, fasting glucose, serum creatinine and urine ACR) are
+used only to define the two outcome labels and are never used as features.
+
+\begin{table*}[!t]
+\caption{The 21 Non-Laboratory Features (Adults Aged $\geq$20 Years, $N = 34{,}089$)}
+\label{tab:edaattributes}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llp{4.7cm}p{3.8cm}p{3.1cm}r}
+\hline
+\textbf{Feature} & \textbf{Type} & \textbf{Description} & \textbf{Unit / coding} & \textbf{NHANES source} & \textbf{Miss.\ \%} \\
+\hline
+age & numeric & Age at screening & years, top-coded at 80 & \texttt{RIDAGEYR} & 0.0 \\
+female & binary & Sex & 1 = female & \texttt{RIAGENDR} & 0.0 \\
+race\_eth & nominal & Race/ethnicity & 6 groups & \texttt{RIDRETH3} & 0.0 \\
+education & ordinal & Highest education level & 1 = $<$9th grade \ldots\ 5 = college graduate & \texttt{DMDEDUC2} & 0.2 \\
+marital & nominal & Marital status & 3 groups & \texttt{DMDMARTL/Z} & 0.1 \\
+pir & numeric & Family income-to-poverty ratio & ratio, top-coded at 5 & \texttt{INDFMPIR} & 12.6 \\
+us\_born & binary & Born in the U.S. & 1 = yes & \texttt{DMDBORN4} & 0.1 \\
+bmi & numeric & Body mass index & kg/m$^2$ & \texttt{BMXBMI} & 10.5 \\
+waist & numeric & Waist circumference & cm & \texttt{BMXWAIST} & 14.4 \\
+height & numeric & Standing height & cm & \texttt{BMXHT} & 10.3 \\
+weight & numeric & Body weight & kg & \texttt{BMXWT} & 10.3 \\
+sbp & numeric & Systolic blood pressure, mean of 3 readings & mmHg & \texttt{BPXSY}, \texttt{BPXOSY} & 14.1 \\
+dbp & numeric & Diastolic blood pressure, mean of 3 readings & mmHg & \texttt{BPXDI}, \texttt{BPXODI} & 14.2 \\
+smoking & ordinal & Smoking status & 0 = never, 1 = former, 2 = current & \texttt{SMQ020}, \texttt{SMQ040} & 0.2 \\
+sedentary\_min & numeric & Sedentary time on a typical day & minutes & \texttt{PAD680} & 0.8 \\
+sleep\_hours & numeric & Usual sleep on weekdays & hours & \texttt{SLD010H}, \texttt{SLD012} & 0.7 \\
+phq9 & ordinal & PHQ-9 depression score & 0--27 & \texttt{DPQ010}--\texttt{090} & 18.8 \\
+hypertension\_dx & binary & Ever told: high blood pressure & 1 = yes & \texttt{BPQ020} & 0.1 \\
+high\_chol\_dx & binary & Ever told: high cholesterol & 1 = yes & \texttt{BPQ080} & 0.7 \\
+cvd\_history & binary & Heart failure, CHD, angina, heart attack or stroke & 1 = yes & \texttt{MCQ160B}--\texttt{F} & 0.5 \\
+family\_diabetes & binary & Close relative with diabetes (not asked 2021--23) & 1 = yes & \texttt{MCQ300C} & 24.3 \\
+\hline
+\end{tabular}
+\end{table*}
+
+
+%% ---- (B) Section III: new subsections at the END of Section III,
+%% ---- after "Data Quality" and before \section{Preprocessing} ----
+
+\subsection{Ordinal and Categorical Features}
+\label{sec:edaordinal}
+
+Fig.~\ref{fig:edahist} shows histograms of the three ordinal features. Education
+is skewed towards the higher levels: the median and the mode are both
+``some college'' (level~4), and only 8.2\% of the adults stopped before 9th
+grade. Most adults have never smoked (57.8\%), 24.0\% are former and 18.2\%
+current smokers, so the median and mode are ``never''. The PHQ-9 score is
+strongly right-skewed (skewness 1.9): its mode is 0, its median 2, and 73.3\%
+of the adults fall in the ``minimal'' band of the standard severity scale
+\cite{Kroenke2001}. Only 9.8\% reach the usual screening cut-off of 10. Because
+of this long tail, the score is a natural candidate for discretization into
+its severity bands. PHQ-9 is computed only when all nine items are answered,
+so 18.8\% of the adults have no score; the share is 33.3\% in 2021--2023
+against 12--17\% in the earlier releases, so the histogram over-represents the
+earlier releases.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figures/02c_ordinal_histograms.png}
+\caption{Histograms of the three ordinal features (raw data, missing values
+excluded). Bars of education and smoking are labelled with their share. For
+PHQ-9 the shaded bands are the severity categories of \cite{Kroenke2001} and
+the dashed line is the screening cut-off of 10.}
+\label{fig:edahist}
+\end{figure*}
+
+For nominal features a median has no meaning, because the codes have no order,
+so Table~\ref{tab:edamodes} reports the mode. For binary features it also
+reports the median and the share of ones, which is the prevalence of the
+condition. The mode of race/ethnicity is non-Hispanic White (41.5\%) and that
+of marital status is ``married or living with a partner'' (56.9\%), followed
+by widowed, divorced or separated (23.2\%) and never married (19.9\%); the full
+race/ethnicity distribution is given in Section~\ref{sec:dataset}. The three
+self-reported diagnoses are common: 37.4\% of the adults have been told they
+have high blood pressure, 35.7\% high cholesterol, and 11.7\% report a history
+of cardiovascular disease. Among the health-related binary features, family
+history of diabetes has the highest share of ones (43.9\%), but it describes
+2011--2020 only, since the question was not asked in 2021--2023.
+
+\begin{table}[!t]
+\caption{Mode, Median and Share of Ones of the Nominal and Binary Features (Raw Data)}
+\label{tab:edamodes}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrlrr}
+\hline
+\textbf{Feature} & \textbf{$n$} & \textbf{Mode (\%)} & \textbf{Med.} & \textbf{1s \%} \\
+\hline
+race\_eth & 34,089 & NH White (41.5) & -- & -- \\
+marital & 34,040 & Married/partner (56.9) & -- & -- \\
+female & 34,089 & female (52.4) & 1 & 52.4 \\
+us\_born & 34,058 & yes (71.8) & 1 & 71.8 \\
+hypertension\_dx & 34,046 & no (62.6) & 0 & 37.4 \\
+high\_chol\_dx & 33,853 & no (64.3) & 0 & 35.7 \\
+cvd\_history & 33,926 & no (88.3) & 0 & 11.7 \\
+family\_diabetes & 25,816 & no (56.1) & 0 & 43.9 \\
+\hline
+\end{tabular}
+\end{table}
+
+
+\subsection{Prevalence of Diabetes and CKD by Group}
+\label{sec:edaprevalence}
+
+To see which groups carry most of the disease burden, we compare the
+prevalence of both outcomes across groups of adults whose label is known
+(diabetes: $n = 29{,}461$; CKD: $n = 28{,}237$). Each prevalence is shown with
+a 95\% confidence interval. We use the Wilson score interval instead of the
+normal approximation $\hat p \pm 1.96\sqrt{\hat p(1-\hat p)/n}$, because the
+normal approximation is always symmetric, can fall below zero and covers the
+true value less often than 95\% when $n$ is small or $\hat p$ is close to 0 or
+1 \cite{Brown2001}. For the full sample both intervals agree to within 0.01
+percentage points (diabetes: 18.25--19.14\% with Wilson), but they differ by up
+to 1.5 points in the smallest subgroups; for diabetes among Other/Multiracial
+adults aged 20--29 ($n = 245$, 4.1\%) the normal interval is 1.6--6.6\% and
+the Wilson interval 2.2--7.3\%.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/02c_prevalence_by_group.png}
+\caption{Prevalence of diabetes and CKD by race/ethnicity, education, age
+group and income-to-poverty ratio. Error bars are 95\% Wilson confidence
+intervals; dotted lines mark the overall prevalence.}
+\label{fig:edaprev}
+\end{figure*}
+
+Fig.~\ref{fig:edaprev} shows that age has by far the strongest gradient:
+diabetes rises from 2.3\% at 20--29 years to 31.9\% at 70--80, and CKD from
+5.7\% to 42.9\%, overtaking diabetes in the oldest group as eGFR declines with
+age. Education and income show clear social gradients. Diabetes falls from
+32.2\% among adults with less than 9th-grade education to 12.7\% among college
+graduates, and from 21.8\% below the poverty line to 14.0\% at four times the
+poverty line or more; CKD follows broadly the same pattern. By race and ethnicity,
+diabetes is most common among Mexican American (22.9\%) and non-Hispanic Black
+(22.3\%) adults and least common among non-Hispanic White adults (15.6\%).
+CKD shows a different order: non-Hispanic White adults have the second-highest
+CKD prevalence (18.1\%) despite their low diabetes rate. They are also the
+oldest group in the sample (mean age 54.0 years among all 34,089 adults,
+against 46.7--49.6 for the other groups), and the lowest education group is the oldest as well (58.3
+years). These crude rates therefore mix the effect of the grouping variable
+with the effect of age.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figures/02c_status_stacked.png}
+\caption{Combined diabetes and CKD status of the adults with both labels known
+($n = 28{,}209$), by age group and by race/ethnicity. Numbers in the bars are
+percentages (shown when at least 4\%).}
+\label{fig:edastatus}
+\end{figure*}
+
+Fig.~\ref{fig:edastatus} shows how the two conditions overlap. Of the adults
+with both labels, 71.3\% have neither condition, 11.2\% diabetes only, 10.4\%
+CKD only and 7.1\% both. Among adults with diabetes, 38.6\% also have CKD,
+against 12.8\% among those without diabetes, which agrees with diabetes being a
+leading cause of kidney disease. The share with neither condition falls from
+92.5\% at 20--29 years to 43.2\% at 70--80. In young adults CKD only is more
+common than diabetes; 99\% of these cases meet the albuminuria criterion,
+since a low eGFR is rare at that age. Non-Hispanic Black adults have the
+smallest share with neither condition (65.5\%) and the largest share with both
+(9.2\%). Finally, many cases are hidden: 23.9\% of the diabetes cases had never
+been diagnosed, and 86.5\% of the CKD cases had never been told about kidney
+disease. These are the adults a non-laboratory screening model could flag for
+a laboratory test.
+
+
+\subsection{Relations Between Features}
+\label{sec:edascatter}
+
+With ten numeric features there are 45 possible pairs. A scatter matrix of a
+random sample of 2,000 adults (in the notebook) shows that most pairs form
+round clouds without a clear relation, so Fig.~\ref{fig:edascatter} shows four
+selected pairs. With about 27,000 points a plain scatter plot would hide the
+outcome, so panels (a) and (b) divide the plane into hexagons and colour each
+hexagon by the prevalence of the outcome among the adults in it (hexagons with
+fewer than 15 adults are not shown).
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/02c_scatter_pairs.png}
+\caption{Scatter plots of four feature pairs (observed values only).
+(a)~Age vs.\ systolic blood pressure, coloured by CKD prevalence; (b)~age vs.\
+waist circumference, coloured by diabetes prevalence; (c)~BMI vs.\ waist
+circumference, number of adults on a log scale, with the BMI cut-offs 25 and
+30; (d)~education vs.\ income-to-poverty ratio, 5,000 jittered points and the
+median of each level.}
+\label{fig:edascatter}
+\end{figure*}
+
+Systolic pressure rises with age ($\rho = 0.43$), and CKD prevalence rises
+along both axes (Fig.~\ref{fig:edascatter}a): 42.3\% of adults aged 60 or more
+with a systolic pressure of at least 140~mmHg have CKD, against 5.6\% of adults
+under 40 with a pressure below 120~mmHg. Waist and age are only weakly related
+($\rho = 0.20$), so they carry different information, and diabetes prevalence
+increases with both (Fig.~\ref{fig:edascatter}b): it is 46.3\% for adults aged
+60 or more with a waist of at least 110~cm and 1.2\% for adults under 40 with
+a waist below 85~cm. The column of hexagons at age 80 collects everyone aged 80
+or more because of top-coding. BMI and waist lie close to a straight line
+($\rho = 0.91$, Fig.~\ref{fig:edascatter}c), so they measure nearly the same
+thing, which supports the removal of BMI in Section~\ref{sec:selection}. The
+median income-to-poverty ratio rises from 1.08 for the lowest to 4.54 for the
+highest education level ($\rho = 0.49$, Fig.~\ref{fig:edascatter}d), but within
+each level the ratio covers its whole range, so the two features are related
+without being redundant. The band at a ratio of 5 is the top-code, which
+affects 19.4\% of the adults with a value but 44.3\% of college graduates.
+
+
+\subsection{Trends Across Releases}
+\label{sec:edatrends}
+
+Because the data span twelve years, Fig.~\ref{fig:edatrends} plots key
+quantities for each release, placed at the midpoint of its collection period.
+Crude diabetes prevalence rises from 17.4\% in 2011--2012 to 20.5\% in
+2017--2020 and is 18.2\% in 2021--2023, while crude CKD prevalence stays
+between 16.7\% and 18.6\% (Fig.~\ref{fig:edatrends}a). After direct age
+standardization to the pooled age distribution (20--39, 40--59 and 60+ years),
+however, the last release has the lowest prevalence of all five (diabetes
+16.6\%, CKD 15.4\%). The reason is a change in the sample: the share of adults
+aged 60 or more rises from 32.2\% to 44.9\% in 2021--2023
+(Fig.~\ref{fig:edatrends}b), as younger adults took part less often after the
+COVID-19 interruption. Obesity (BMI $\geq$ 30) rises from 35.8\% to 42.7\% in
+2017--2020 and remains at 41.1\%, and self-reported high cholesterol rises from
+33.1\% to 39.4\% (Fig.~\ref{fig:edatrends}c).
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figures/02c_trends_by_cycle.png}
+\caption{Trends across the five NHANES releases. (a)~Crude (solid) and
+age-standardized (dashed) prevalence of diabetes and CKD; (b)~age composition
+of the sample; (c)~obesity and self-reported diagnoses; (d)~mean blood
+pressure; (e)~mean sleep duration; (f)~share of cases unaware of their
+condition. Bands are 95\% confidence intervals; dotted vertical lines mark
+changes in the survey protocol.}
+\label{fig:edatrends}
+\end{figure*}
+
+Two of the trends are caused by the survey itself rather than by changes in
+health. Mean diastolic pressure jumps from 70.1 to 74.7~mmHg in 2017--2020,
+when NHANES replaced the manual (auscultatory) measurement with an automated
+oscillometric device \cite{Ostchega2021}, while systolic pressure barely
+changes (Fig.~\ref{fig:edatrends}d). Mean sleep duration jumps from 6.9 to
+7.7~hours in 2015--2016, when the sleep question was replaced
+(Fig.~\ref{fig:edatrends}e). The diastolic pressure and sleep values are
+therefore not fully comparable across releases. The share of undiagnosed
+diabetes cases falls slowly from 26.9\% to 22.1\%, whereas the share of CKD
+cases unaware of their condition stays at 85--90\% in every release
+(Fig.~\ref{fig:edatrends}f).
+
+
+\subsection{Feature Distributions by Outcome}
+\label{sec:edadist}
+
+To see how strongly each feature differs between adults with and without each
+condition, without fitting a model, we compute for every numeric and ordinal
+feature the AUC derived from the Mann--Whitney $U$ statistic. It is the
+probability that a randomly chosen adult with the condition has a higher value
+than a randomly chosen adult without it; 0.5 means no difference, and values
+below 0.5 mean that the cases have lower values. Table~\ref{tab:edaauc} lists
+the results and Fig.~\ref{fig:edadist} shows the distributions of five
+features.
+
+\begin{table}[!t]
+\caption{Univariate AUC (Mann--Whitney) of the Numeric and Ordinal Features}
+\label{tab:edaauc}
+\centering
+\footnotesize
+\begin{tabular}{llrr}
+\hline
+\textbf{Feature} & \textbf{Type} & \textbf{Diabetes} & \textbf{CKD} \\
+\hline
+age & numeric & 0.713 & 0.740 \\
+waist & numeric & 0.703 & 0.592 \\
+sbp & numeric & 0.633 & 0.662 \\
+bmi & numeric & 0.658 & 0.554 \\
+weight & numeric & 0.627 & 0.521 \\
+education & ordinal & 0.408 & 0.422 \\
+pir & numeric & 0.442 & 0.440 \\
+phq9 & ordinal & 0.553 & 0.535 \\
+height & numeric & 0.477 & 0.451 \\
+sleep\_hours & numeric & 0.508 & 0.532 \\
+smoking & ordinal & 0.523 & 0.532 \\
+sedentary\_min & numeric & 0.513 & 0.518 \\
+dbp & numeric & 0.491 & 0.489 \\
+\hline
+\multicolumn{4}{l}{\scriptsize Sorted by the larger distance from 0.5.}
+\end{tabular}
+\end{table}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figures/02c_distributions_by_outcome.png}
+\caption{Distribution of age, waist circumference, systolic blood pressure,
+income-to-poverty ratio and sleep duration for adults with and without
+diabetes (top) and CKD (bottom). Densities are scaled separately for each
+group; the AUC of each feature is given in the panel title.}
+\label{fig:edadist}
+\end{figure*}
+
+Age separates both outcomes best (AUC 0.71 for diabetes and 0.74 for CKD); the
+median age is 63 years for adults with diabetes, 66 for adults with CKD and 47
+for adults without either. For diabetes, waist (0.70) separates better than
+BMI (0.66) and weight (0.63), which supports keeping waist rather than BMI in
+Section~\ref{sec:selection}. Systolic pressure is linked to both outcomes and
+especially to CKD (0.66), whereas diastolic pressure hardly differs (0.49).
+Lower education and income are linked to both conditions (AUC 0.41--0.44).
+Sleep, sedentary time and smoking have AUCs between 0.51 and 0.53, so their
+distributions are almost the same in cases and non-cases. Among the binary
+features, a diagnosis of high blood pressure multiplies the prevalence of
+diabetes by 3.3 (32.9\% vs.\ 10.1\%) and of CKD by 3.1, and cardiovascular
+history has a similar effect (2.7 and 3.1). Family history of diabetes is the
+most diabetes-specific feature: it multiplies diabetes prevalence by 2.7
+(28.8\% vs.\ 10.9\%) but CKD prevalence only by 1.3. Sex and U.S.\ birth make
+small differences (ratios 0.84--1.31).
+
+
+\subsection{Discussion of the Findings}
+\label{sec:edadiscussion}
+
+\textit{Main findings.} Age is the dominant factor for both outcomes, and many
+differences between groups are partly age differences. Among the measured
+features, central obesity (waist) is the strongest signal for diabetes and
+systolic blood pressure for CKD, and both add information beyond age. There
+is a clear socioeconomic gradient by education and income. Self-reported
+conditions (hypertension, high cholesterol, cardiovascular disease, family
+history) carry strong signal, while lifestyle features carry little on their
+own. The two diseases overlap strongly, and most CKD cases are unaware of
+their condition, which confirms the practical motivation of this project.
+
+\textit{Data quality.} The analysis also revealed several properties of the
+data that later steps must take into account. They are summarized in
+Table~\ref{tab:edaquality}.
+
+\begin{table*}[!t]
+\caption{Data Quality Issues Found in the Exploratory Analysis}
+\label{tab:edaquality}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{p{3.4cm}p{6.6cm}p{6.2cm}}
+\hline
+\textbf{Issue} & \textbf{Evidence} & \textbf{Consequence} \\
+\hline
+Top-coding & Age capped at 80, PIR at 5; 19.4\% of adults with a PIR value (44.3\% of college graduates) are at 5 & Upper tails are compressed; values at the cap are not true values \\
+Missing PHQ-9 & 18.8\% missing overall, 33.3\% in 2021--2023 & Earlier releases are over-represented; imputed in Section~\ref{sec:imputation} \\
+Family history not asked & 24.3\% missing, all of 2021--2023 & Every value of the last release is an imputed prediction \\
+Blood pressure device change (2017) & Mean diastolic pressure 70.1 $\rightarrow$ 74.7~mmHg; systolic barely changes & Diastolic values are not fully comparable across releases \\
+Sleep question change (2015) & Mean sleep 6.9 $\rightarrow$ 7.7~hours & The feature has a slightly different meaning across releases \\
+Older sample in 2021--2023 & Share aged 60+ rises from 32.2\% to 44.9\% & Crude prevalence is inflated; age-standardized prevalence is the lowest in this release \\
+Oversampling & Unweighted share of non-Hispanic White adults is 41.5\% & Prevalences describe the sample, not the U.S.\ population \\
+Rounded self-reports & Sleep and sedentary time form stripes in the scatter matrix & These features are less precise than the measured ones \\
+\hline
+\end{tabular}
+\end{table*}
+
+\textit{Implications for preprocessing.} The near collinearity of BMI and waist
+($\rho = 0.91$) and the better AUC of waist independently support the feature
+selection in Section~\ref{sec:selection}, and the low AUC of sedentary time
+agrees with its removal there. The strong skew of PHQ-9 and the pile-up of the
+income-to-poverty ratio at its cap favour robust scaling or discretization into
+meaningful bands. Race/ethnicity has six unordered groups with clearly
+different prevalences and must be one-hot encoded rather than used as a
+number. No single feature reaches an AUC above 0.74, so a useful model will
+have to combine several moderate signals, and both outcomes are minority
+classes (18.7\% and 17.5\%), which motivates the augmentation in
+Section~\ref{sec:augmentation}. Finally, because of the protocol changes and
+the older last release, the release should be used as a stratification
+variable when the data are split for evaluation, and age should always be
+included as a feature.
+
+\textit{Limitations.} All statistics are unweighted and describe the sample
+rather than the U.S.\ population. The data are cross-sectional, so the
+associations are not causal; a diagnosis of hypertension, for example, may
+follow kidney disease as well as precede it. The group comparisons are crude
+rates that are not adjusted for age, several features are self-reported, and
+labels exist only for adults with laboratory results (29,461 for diabetes and
+28,237 for CKD out of 34,089).
