@@ -220,3 +220,92 @@ def load_dataset():
 def load_imputed():
     """Imputed dataset written by notebooks/02a (Kaan)."""
     return pd.read_csv(PROCESSED_DIR / "adults_imputed.csv.gz")
+
+
+# ---------------------------------------------------------------------------
+# Assignment 2: shared split and train-only imputation
+# ---------------------------------------------------------------------------
+
+SEED = 42
+
+
+def load_examined():
+    """Adults who attended the examination (RIDSTATR == 2), with labels: 30,989 rows."""
+    df = load_dataset()
+    status = pd.read_csv(POOLED_PATH, usecols=["SEQN", "RIDSTATR"])
+    df = df.merge(status, on="SEQN", how="left")
+    return df[df["RIDSTATR"] == 2].drop(columns="RIDSTATR").reset_index(drop=True)
+
+
+def make_split(df, target, sizes=(0.6, 0.2, 0.2), seed=SEED):
+    """Stratified split of the rows that have `target`.
+
+    Strata combine the target group (the label for a binary target, the quintile
+    for a numeric one) with the survey cycle. Returns a dict of index arrays:
+    {"train", "validation", "test"} for three sizes, {"train", "test"} for two.
+    """
+    from sklearn.model_selection import train_test_split
+
+    rows = df[df[target].notna()]
+    y = rows[target]
+    group = y.astype(int).astype(str) if y.nunique() <= 2 else pd.qcut(y, 5, labels=False, duplicates="drop").astype(str)
+    strata = group + "_" + rows["cycle"].astype(str)
+
+    train, rest = train_test_split(rows.index, train_size=sizes[0], stratify=strata, random_state=seed)
+    if len(sizes) == 2:
+        return {"train": train, "test": rest}
+    validation, test = train_test_split(rest, train_size=sizes[1] / (sizes[1] + sizes[2]),
+                                        stratify=strata.loc[rest], random_state=seed)
+    return {"train": train, "validation": validation, "test": test}
+
+
+MISSING_FLAGS = ["bmi", "waist", "sbp", "dbp", "pir", "phq9", "family_diabetes"]
+
+
+def add_missing_flags(df):
+    """Add a 0/1 `<feature>_was_missing` column for each feature in MISSING_FLAGS.
+
+    Call this before imputation, on the raw values.
+    """
+    out = df.copy()
+    for f in MISSING_FLAGS:
+        out[f + "_was_missing"] = out[f].isna().astype(int)
+    return out
+
+
+class FeatureImputer:
+    """Iterative imputation of the 21 features, learned from the training rows only.
+
+    Same settings as notebook 02a, but valid codes and value ranges come from the
+    rows passed to fit(); transform() applies them unchanged to any other rows.
+    """
+
+    def __init__(self, max_iter=15, random_state=0):
+        self.max_iter = max_iter
+        self.random_state = random_state
+
+    def fit(self, df):
+        from sklearn.experimental import enable_iterative_imputer  # noqa: F401
+        from sklearn.impute import IterativeImputer
+
+        X = df[FEATURES]
+        self.imputer_ = IterativeImputer(max_iter=self.max_iter, random_state=self.random_state,
+                                         skip_complete=True).fit(X)
+        self.codes_ = {f: np.sort(X[f].dropna().unique())
+                       for f in FEATURES if FEATURE_TYPES[f] != "numeric"}
+        self.ranges_ = {f: (X[f].min(), X[f].max())
+                        for f in FEATURES if FEATURE_TYPES[f] == "numeric"}
+        return self
+
+    def transform(self, df):
+        out = df.copy()
+        X = pd.DataFrame(self.imputer_.transform(df[FEATURES]), columns=FEATURES, index=df.index)
+        for f, codes in self.codes_.items():
+            X[f] = codes[np.abs(X[f].values[:, None] - codes[None, :]).argmin(axis=1)]
+        for f, (lo, hi) in self.ranges_.items():
+            X[f] = X[f].clip(lo, hi)
+        out[FEATURES] = X
+        return out
+
+    def fit_transform(self, df):
+        return self.fit(df).transform(df)
