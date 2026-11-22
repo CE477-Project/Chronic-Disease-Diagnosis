@@ -1,0 +1,199 @@
+%% ============================================================
+%% Karya Tanrikulu -- Classification of diabetes (Assignment 2, Classification part)
+%% Source: notebooks/03b_diabetes_classification_karya.ipynb
+%% Placement: Classification section of the report. If the group has not opened
+%%   it yet, use the \section line below; otherwise delete that line and keep
+%%   the subsection. The CKD subsection belongs in the same section.
+%% Figures to upload to Overleaf (figures/ folder):
+%%   figures/03b_decision_tree.png, figures/03b_model_importance.png,
+%%   figures/03b_confusion_matrices.png, figures/03b_test_curves.png
+%% Labels used from earlier sections: sec:related, sec:imputation,
+%%   sec:selection, sec:encoding, sec:augmentation
+%% ============================================================
+
+\section{Classification}
+\label{sec:classification}
+
+\subsection{Predicting Diabetes}
+\label{sec:clf_diabetes}
+
+\textit{Target and data.} The target is the binary diabetes label of
+Section~\ref{sec:dataset}. It is defined for the 29,461 examined adults with an
+HbA1c measurement, of whom 5,506 (18.7\%) have diabetes. The data are split
+into training (60\%, 17,676 adults), validation (20\%, 5,892) and test sets
+(20\%, 5,893). The split is stratified by the label and by the NHANES release,
+so every set has a diabetes rate of 18.7\% and the same mix of releases, and it
+uses a fixed seed (42). To avoid leakage, every step that learns from the data
+is fitted on the training set only: the iterative imputation of
+Section~\ref{sec:imputation}, the one-hot encoding of
+Section~\ref{sec:encoding}, scaling, resampling and the models. The validation
+set is used to tune the models and the test set only once, at the end.
+
+\textit{Features.} The models use the 17 features selected in
+Section~\ref{sec:selection} and the 7 \emph{was-missing} indicators. Because
+that selection used the labels of all adults, it was repeated on the training
+set. The redundancy step gave exactly the same result (height, weight and BMI
+removed), but for diabetes alone diastolic blood pressure and sleep duration
+were not relevant. A set of 15 features without these two was therefore also
+tested.
+
+\textit{Models and tuning.} Three classifiers are trained: a decision tree;
+logistic regression on standardized inputs; and gradient boosting
+(\texttt{HistGradientBoostingClassifier}), an ensemble of shallow trees that
+stops adding trees when the loss on 10\% of the training set no longer
+improves. Class imbalance is handled either with class weights or with random
+oversampling of the training set (Section~\ref{sec:augmentation}). For every
+combination of model, feature set, imbalance remedy and hyperparameters (144
+fits), the model is scored on the validation set by the area under the
+precision--recall curve (PR-AUC), which does not depend on a threshold and
+focuses on the minority class. The feature sets and the imbalance remedies
+changed the best PR-AUC by at most 0.013, so all models use the 17 features and
+class weights, which keep the data unchanged. Finally, the decision threshold of
+each model is set to the value that maximizes F1 on the validation set
+(Table~\ref{tab:clf_diabetes_val}).
+
+\begin{table}[!t]
+\caption{Selected Diabetes Classifiers and Their Validation Scores}
+\label{tab:clf_diabetes_val}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{p{1.55cm}p{2.35cm}rrrr}
+\hline
+\textbf{Model} & \textbf{Hyperparameters} & \textbf{Thr.} & \textbf{Recall} & \textbf{F1} & \textbf{PR-AUC} \\
+\hline
+\raggedright Gradient boosting & \raggedright learning rate 0.1, depth 3, 118 trees & 0.62 & 0.665 & 0.558 & 0.541 \tabularnewline
+\raggedright Logistic regression & \raggedright $C = 0.1$ & 0.57 & 0.712 & 0.548 & 0.525 \tabularnewline
+\raggedright Decision tree & \raggedright depth 8, leaf $\geq$ 100 adults & 0.60 & 0.680 & 0.518 & 0.490 \tabularnewline
+\hline
+\end{tabular}
+\end{table}
+
+\textit{Learned models.} Fig.~\ref{fig:clf_diabetes_tree} shows the first four
+levels of the decision tree, which has 94 leaves in total. Its first question
+is age: adults aged up to 42 years have a diabetes rate of 5.1\%, older adults
+26.3\%. Among the younger adults a waist above 111~cm raises the rate from
+2.8\% to 14.8\%; among the older adults a family history of diabetes raises it
+from 16.3\% to 39.2\%. Waist, the hypertension diagnosis and cardiovascular
+history follow. The tree thus turns the ranking found in
+Section~\ref{sec:selection} into readable rules, but its fixed cut-offs treat
+adults just above and below a threshold very differently.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/03b_decision_tree.png}
+\caption{First four levels of the decision tree for diabetes. Each box shows
+the split question, the share of training adults in the box, the class shares
+after class weighting (a box with [0.50, 0.50] has the overall rate of
+18.7\%), and the majority class (blue: diabetes, orange: no diabetes).}
+\label{fig:clf_diabetes_tree}
+\end{figure*}
+
+Fig.~\ref{fig:clf_diabetes_importance} compares the other two models. Both rank
+age, waist and family history first (logistic regression coefficients 0.69,
+0.67 and 0.49 per standard deviation; drops in PR-AUC of 0.099, 0.102 and 0.076
+when the feature is shuffled in gradient boosting), followed by the diagnoses
+of hypertension, high cholesterol and cardiovascular disease. Diastolic blood
+pressure, which was not relevant on its own, is the fourth most important
+feature of gradient boosting and has a negative coefficient ($-0.13$): at the
+same age and systolic pressure, a lower diastolic pressure goes with a higher
+risk. A wider pulse pressure, a sign of stiffer arteries, is one possible
+explanation. This illustrates why a filter method that scores features one at a
+time should not be the only basis for removing them. At the same waist,
+non-Hispanic Asian (0.29), non-Hispanic Black (0.24) and Mexican American
+(0.19) adults have higher odds than non-Hispanic White adults, and women lower
+odds ($-0.12$) than men.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.85\textwidth]{figures/03b_model_importance.png}
+\caption{(a) The 12 largest coefficients of the logistic regression
+(standardized inputs; blue raises, orange lowers the odds of diabetes). (b) The
+12 most important features of gradient boosting: mean drop in validation PR-AUC
+when the feature is randomly shuffled (10 repeats, $\pm$1 SD).}
+\label{fig:clf_diabetes_importance}
+\end{figure*}
+
+\textit{Test results.} Table~\ref{tab:clf_diabetes_test} gives the scores of
+the three models on the test set. Gradient boosting is best on every score
+except recall, followed closely by logistic regression; the decision tree is
+clearly behind. F1 is 0.015--0.017 lower than on the validation set for all
+three models, a small drop that is expected after tuning and shows no strong
+overfitting. A paired bootstrap of the test set (2,000 resamples) gives 95\%
+intervals for the F1 differences: gradient boosting and logistic regression
+both beat the tree (0.023--0.054 and 0.014--0.047), but the difference between
+them (0.007) is not significant ($-0.006$ to 0.020).
+
+\begin{table}[!t]
+\caption{Diabetes Classification on the Test Set ($N = 5{,}893$, 1,101 Cases)}
+\label{tab:clf_diabetes_test}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrrr}
+\hline
+\textbf{Model} & \textbf{Acc.} & \textbf{Prec.} & \textbf{Recall} & \textbf{F1} & \textbf{ROC-AUC} & \textbf{PR-AUC} \\
+\hline
+Gradient boosting & 0.794 & 0.464 & 0.649 & 0.541 & 0.838 & 0.532 \\
+Logistic regression & 0.775 & 0.436 & 0.688 & 0.534 & 0.834 & 0.521 \\
+Decision tree & 0.755 & 0.405 & 0.664 & 0.503 & 0.809 & 0.471 \\
+\hline
+Always ``no diabetes'' & 0.813 & 0.000 & 0.000 & 0.000 & 0.500 & 0.187 \\
+\hline
+\end{tabular}
+\end{table}
+
+All three models are less accurate (0.76--0.79) than a model that calls everyone
+healthy (0.813), which finds no case at all. Accuracy is therefore not a useful
+measure for this imbalanced task. Fig.~\ref{fig:clf_diabetes_confusion} shows
+what the models do instead: gradient boosting finds 714 of the 1,101 cases with
+825 false alarms, logistic regression finds 758 with 982 false alarms, and the
+tree 731 with 1,076. About one third of the cases are missed and slightly more
+than half of the flagged adults do not have diabetes. For screening this
+trade-off can be acceptable, because a flagged adult only receives an HbA1c
+test. Fig.~\ref{fig:clf_diabetes_curves} shows that the curves of gradient
+boosting and logistic regression almost coincide over all thresholds, while the
+tree lies below them; a lower threshold would find more cases at the cost of
+more tests.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.9\textwidth]{figures/03b_confusion_matrices.png}
+\caption{Confusion matrices of the three diabetes classifiers on the test set,
+at the thresholds chosen on the validation set. Percentages are shares of each
+actual class (row).}
+\label{fig:clf_diabetes_confusion}
+\end{figure*}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figures/03b_test_curves.png}
+\caption{ROC (left) and precision--recall curves (right) of the three diabetes
+classifiers on the test set. Dots mark the chosen thresholds; dotted lines show
+random guessing.}
+\label{fig:clf_diabetes_curves}
+\end{figure}
+
+\textit{Undiagnosed cases.} A screening model is useful mainly for adults who do
+not know they have diabetes. Among the test cases, 824 are diagnosed and 277
+undiagnosed. All three models find the undiagnosed cases much less often:
+recall is 0.70--0.74 for diagnosed and 0.50--0.56 for undiagnosed cases, and for
+each model the 95\% Wilson intervals of the two groups do not overlap (e.g.,
+gradient boosting 0.67--0.73 vs.\ 0.44--0.55). A likely reason is that several
+strong features, such as doctor-diagnosed hypertension and high cholesterol,
+reflect contact with the health system, which diagnosed adults have more often.
+This supports the hypothesis in Section~I that models trained on all cases
+perform worse on undiagnosed ones.
+
+\textit{Discussion.} Gradient boosting gives the best scores (test ROC-AUC
+0.838, F1 0.541), but its advantage over logistic regression is small and not
+significant, and both are clearly better than a single tree. The three models
+agree that age, waist and family history carry most of the signal, so a linear
+combination of a few features already captures most of it. This agrees with the
+narrow range of results reported for different classifiers on NHANES data
+(Section~\ref{sec:related}), although those studies define diabetes differently
+and are not directly comparable. The main limitation for screening is the lower
+recall on undiagnosed cases. Further limitations are that family history is
+imputed for every adult of 2021--2023, that the test set contains only 277
+undiagnosed cases, so their recall is uncertain by about $\pm 0.06$, and that
+all results are unweighted.
