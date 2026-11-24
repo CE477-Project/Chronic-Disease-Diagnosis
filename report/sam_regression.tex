@@ -1,0 +1,253 @@
+%% ============================================================
+%% Sam -- Regression of eGFR (Assignment 2, Regression part)
+%% Source: notebooks/03d_egfr_regression_sam.ipynb
+%% Placement: inside \section{Regression}, directly AFTER Kaan's subsection
+%%   "Predicting HbA1c" (after its \textit{Discussion.} paragraph) and BEFORE
+%%   the commented-out template sections.
+%% Figures to upload to Overleaf (figures/ folder):
+%%   figures/03d_target_distribution.png, figures/03d_linear_scatter.png,
+%%   figures/03d_boosting_scatter.png, figures/03d_linear_coefficients.png,
+%%   figures/03d_boosting_importance.png
+%%   (figures/03d_errors_by_range.png is optional, see the end of the subsection)
+%% References used (already in references.bib): Inker2021, KDIGO2024
+%% Labels used from other sections: sec:dataset, sec:selection, sec:encoding,
+%%   sec:reg_hba1c, tab:reg_hba1c, sec:clf_ckd, sec:clf_comparison
+%% New labels all start with sec:reg_egfr, tab:reg_egfr, fig:reg_egfr or
+%%   sec:reg_comparison / tab:reg_comparison.
+%% ============================================================
+
+\subsection{Predicting eGFR}
+\label{sec:reg_egfr}
+
+\textit{Target.} The second regression target is the estimated glomerular
+filtration rate (eGFR, mL/min/1.73\,m$^2$), which measures how well the
+kidneys filter the blood; a value below 60 is one of the two criteria of the
+CKD label (Section~\ref{sec:dataset}). Unlike HbA1c, eGFR is not measured
+directly. It is calculated from serum creatinine, age and sex with the
+race-free CKD-EPI 2021 equation \cite{Inker2021}, so two of our features are
+inputs of the target's own formula. Of the 30,989 examined adults, 28,690
+have a creatinine value and therefore an eGFR. The distribution is skewed to
+the left (skewness $-0.65$), the opposite of HbA1c: the median is 96.4, half
+of the adults lie between 79.5 and 110.4, and the tail runs towards low
+values. 8.2\% of the adults (2,355) are below 60, 277 below 30 and 97 below
+15, the level of kidney failure \cite{KDIGO2024}.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.85\textwidth]{figures/03d_target_distribution.png}
+\caption{(a) Distribution of eGFR in the training and test sets; dashed lines
+mark 60 (CKD cut-off) and 90. (b) eGFR against age for 4,000 randomly sampled
+adults, with the median eGFR for each year of age.}
+\label{fig:reg_egfr_target}
+\end{figure*}
+
+Fig.~\ref{fig:reg_egfr_target}b shows the most important property of this
+target. The median eGFR falls steadily from 124.2 at age 20 to 65.5 at age 80,
+and age alone correlates with eGFR at $r = -0.68$. Part of this decline is
+the real loss of kidney function with age, and part comes from the age term
+in the equation. A good fit is therefore not by itself evidence that the
+questionnaire features carry information about the kidneys.
+
+\textit{Setup.} To keep the two regression targets comparable, we use exactly
+the setup of Section~\ref{sec:reg_hba1c}. The shared split function divides
+the adults into 70\% training (20,083) and 30\% test data (8,607),
+stratified by eGFR quintile and survey cycle; both sets have a mean of 93.7
+and 8.0--8.3\% of adults below 60. The design matrix has the same 29 columns:
+the 17 selected features (Section~\ref{sec:selection}) with race/ethnicity
+and marital status one-hot encoded (Section~\ref{sec:encoding}), and the 7
+\emph{was-missing} indicators. The imputer, the encoding and the z-score
+scaler are fitted on the training set only. The two models are again linear
+regression and gradient boosting with the scikit-learn default settings. We
+add a second baseline: a linear regression on age and sex only. Since these
+are the two inputs of the eGFR equation besides creatinine, this baseline
+shows how much the remaining 15 features add.
+
+\begin{table}[!t]
+\caption{eGFR Regression: Test-Set Performance ($n = 8{,}607$)}
+\label{tab:reg_egfr}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrr}
+\hline
+\textbf{Model} & \textbf{RMSE} & \textbf{vs.\ mean} & \textbf{vs.\ age/sex} & \textbf{MAPE (\%)} & \textbf{$r$} \\
+\hline
+Mean baseline & 22.58 & -- & -- & 27.67 & -- \\
+Age-and-sex baseline & 16.43 & $-$27.2\% & -- & 20.96 & 0.686 \\
+Linear regression & 15.49 & $-$31.4\% & $-$5.7\% & 19.37 & 0.728 \\
+Gradient boosting & 15.34 & $-$32.0\% & $-$6.6\% & 19.16 & 0.734 \\
+\hline
+\end{tabular}
+\end{table}
+
+\textit{Results.} Table~\ref{tab:reg_egfr} shows that the age-and-sex
+baseline already does most of the work. It lowers the RMSE from 22.6 to 16.4
+and explains 47\% of the variance of eGFR ($r^2 = 0.47$). Both models improve
+on it on every metric, but only by 5.7\% (linear regression) and 6.6\%
+(gradient boosting) in RMSE; the full models explain 53\% and 54\% of the
+variance, so the other 15 features add about 6--7 percentage points. Gradient
+boosting is the best model. A paired bootstrap of the test set (2,000
+resamples) shows that its advantage over linear regression is stable (RMSE
+difference $-0.15$, 95\% interval $-0.21$ to $-0.09$), but it is below 1\%
+of the RMSE and has no practical importance.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.42\textwidth]{figures/03d_linear_scatter.png}
+\hfill
+\includegraphics[width=0.42\textwidth]{figures/03d_boosting_scatter.png}
+\caption{True and predicted eGFR on the test set for linear regression (left)
+and gradient boosting (right). The red line is the least-squares regression
+line through the points, the dashed line marks perfect prediction and the
+dotted lines mark the CKD cut-off of 60.}
+\label{fig:reg_egfr_scatter}
+\end{figure*}
+
+In the scatter plots (Fig.~\ref{fig:reg_egfr_scatter}) the regression lines
+have a slope of 0.53 for both models, so the predictions follow about half of
+the true difference between two adults. This is much closer to perfect
+prediction than for HbA1c (0.17--0.18), but the predictions are still
+squeezed into a narrow band: 98\% of them lie between 61 and 123 for linear
+regression and between 60 and 123 for gradient boosting, while the true values
+range from 2 to 148. The adults with an eGFR below 30 form a flat band at the
+left edge of each plot, with predictions between about 50 and 110 that hardly
+depend on their true values.
+
+\begin{table}[!t]
+\caption{Test-Set Errors by KDIGO eGFR Category (Gradient Boosting)}
+\label{tab:reg_egfr_ranges}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrrr}
+\hline
+\textbf{eGFR} & \textbf{$n$} & \textbf{True} & \textbf{Pred.} & \textbf{RMSE} & \textbf{MAPE} & \textbf{Share of} \\
+ & & \textbf{mean} & \textbf{mean} & & \textbf{(\%)} & \textbf{sq.\ error} \\
+\hline
+$<$30 (G4--G5) & 87 & 20.1 & 72.7 & 55.1 & 478.9 & 13.1\% \\
+30--59 (G3) & 601 & 49.4 & 72.0 & 25.3 & 49.5 & 19.0\% \\
+60--89 (G2) & 2,654 & 77.4 & 84.2 & 14.9 & 15.9 & 28.9\% \\
+$\geq$90 (G1) & 5,265 & 108.2 & 101.4 & 12.3 & 9.7 & 39.0\% \\
+\hline
+\multicolumn{7}{l}{\scriptsize Linear regression gives nearly the same values.}
+\end{tabular}
+\end{table}
+
+\textit{Errors by kidney function.} Table~\ref{tab:reg_egfr_ranges} splits the
+test set by the eGFR categories of KDIGO \cite{KDIGO2024}. In both categories
+below 60 the models predict about 72 on average, whatever the true value.
+The 688 adults with reduced kidney function are 8.0\% of the test set but
+cause 32\% of the squared error, and adults with normal function ($\geq$90)
+are underestimated by about 7. The predictions are thus shrunk towards the
+average from both sides, as for HbA1c, but here the clinically important
+tail lies at the bottom. In practice the models almost never signal reduced
+kidney function: only 102 test adults receive a predicted eGFR below 60 from
+gradient boosting (56 from linear regression), and only 53 (31) of them truly
+are below 60. The table also shows why MAPE must be read with care for this
+target. Each error is divided by the true eGFR, so the 87 adults below 30, only
+1.0\% of the test set, have a MAPE of 479\% and contribute a quarter of the
+summed percentage error. RMSE relative to the baselines and $r$ are therefore
+the more useful measures here.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.42\textwidth]{figures/03d_linear_coefficients.png}
+\hfill
+\includegraphics[width=0.42\textwidth]{figures/03d_boosting_importance.png}
+\caption{Learned eGFR models: linear regression coefficients per standard
+deviation or per 0/1 group, with non-Hispanic White and married/partner as
+reference groups (left), and gradient boosting feature importance (right).}
+\label{fig:reg_egfr_models}
+\end{figure*}
+
+\textit{Learned models.} Both models are dominated by age
+(Fig.~\ref{fig:reg_egfr_models}). In linear regression one standard
+deviation of age (17.6 years) lowers the predicted eGFR by 14.2, more than
+twice the next coefficient, and in gradient boosting age has an importance of
+0.84, against at most 0.04 for any other feature. The coefficients are
+associations adjusted for the other features, not causes. Cardiovascular
+history ($-5.3$) and a hypertension diagnosis ($-3.4$) lower the predicted
+eGFR, and women have a higher value ($+2.5$). Race/ethnicity has large
+effects in both directions: compared with non-Hispanic White adults, eGFR is
+6.7 lower for non-Hispanic Black adults and 4.9 higher for Mexican American
+and 3.1 higher for non-Hispanic Asian adults. Since the 2021 equation no longer
+contains a race term \cite{Inker2021}, differences in average creatinine
+between the groups, which also depend on muscle mass, pass directly into
+eGFR. Adults born in the U.S.\ have a 3.3 lower eGFR. Waist, systolic
+pressure and the high-cholesterol diagnosis have coefficients close to zero.
+Systolic pressure was one of the strongest features in the CKD classifiers
+(Section~\ref{sec:clf_ckd}), but most CKD cases are defined by albumin in the
+urine rather than by a low eGFR, and its remaining effect on eGFR is taken
+over by age and the hypertension diagnosis.
+
+\textit{Discussion.} Non-laboratory features predict eGFR much better than
+HbA1c, but mainly because eGFR depends so strongly on age. Beyond age and
+sex, the cardiovascular and hypertension diagnoses and race/ethnicity add only
+a small amount, and a more flexible model gains less than 1\%. The models are
+also of little use for the adults who matter most: fewer than 1 in 10 test
+adults with an eGFR below 60 receive a prediction below 60, so these features
+cannot replace a creatinine test. This agrees with the classification results,
+where CKD was the harder outcome (Section~\ref{sec:clf_comparison}). Further
+limitations are that eGFR comes from a single creatinine measurement, that age
+is top-coded at 80 although 29.8\% of all adults with an eGFR below 60 are in
+this group, that the boosting settings were not tuned, and that all results
+are unweighted.
+
+%% Optional figure (if there is space; Table~\ref{tab:reg_egfr_ranges} shows the same numbers):
+%% \begin{figure}[!t]
+%% \centering
+%% \includegraphics[width=\columnwidth]{figures/03d_errors_by_range.png}
+%% \caption{True and predicted mean eGFR (gradient boosting) in each KDIGO
+%% category of the test set. The dashed line marks the CKD cut-off of 60.}
+%% \label{fig:reg_egfr_ranges}
+%% \end{figure}
+
+
+\subsection{Comparison of the Two Regression Targets}
+\label{sec:reg_comparison}
+
+Both targets were modelled with the same split function, features,
+preprocessing and models, so their results can be compared directly
+(Table~\ref{tab:reg_comparison}). At first sight eGFR is far easier to
+predict: gradient boosting reaches $r = 0.73$ against 0.42 for HbA1c, lowers
+the RMSE of the mean baseline by 32\% against 9\%, and its regression slope is
+0.53 against 0.18. MAPE is not compared, because it depends on the relative
+spread of each target and, for eGFR, on a few very small values.
+
+\begin{table}[!t]
+\caption{Comparison of the Two Regression Targets (Test Sets)}
+\label{tab:reg_comparison}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrr}
+\hline
+ & \textbf{HbA1c} & \textbf{eGFR} \\
+\hline
+Test adults & 8,839 & 8,607 \\
+$r$, age-and-sex model & 0.262 & 0.686 \\
+$r^2$, age-and-sex model & 0.069 & 0.470 \\
+$r^2$, gradient boosting & 0.179 & 0.538 \\
+Gain from the other 15 features ($r^2$) & 0.110 & 0.068 \\
+RMSE vs.\ mean baseline, gradient boosting & $-$9.4\% & $-$32.0\% \\
+Regression slope, gradient boosting & 0.18 & 0.53 \\
+\hline
+\multicolumn{3}{l}{\scriptsize Age-and-sex models fitted on the same split as the full models.}
+\end{tabular}
+\end{table}
+
+The age-and-sex models show where this difference comes from. Age and sex
+explain 47\% of the variance of eGFR, partly because they are inputs of its
+formula, but only 7\% of the variance of HbA1c. Measured by what they add on
+top of age and sex, the remaining 15 features contribute 11 percentage points
+of explained variance for HbA1c and only 7 for eGFR. The questionnaire and
+examination features therefore carry \emph{more} information about blood sugar
+than about kidney function, and the better fit for eGFR is mostly an effect of
+age. The two targets also share the same weaknesses. Gradient boosting improves
+on linear regression by less than 1\% for both, so the limit lies in the
+features rather than in the model. Both models shrink their predictions
+towards the average and fail most for the clinically important tail: high
+HbA1c and low eGFR. For screening, the classification models of
+Section~\ref{sec:classification} are the more suitable framing, since they only
+need to rank adults by risk, but even that ranking is weaker for CKD than for
+diabetes.
