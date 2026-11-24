@@ -1,0 +1,240 @@
+%% ============================================================
+%% Sine Oyku Yasar -- Classification of CKD (Assignment 2, Classification part)
+%% Source: notebooks/03c_ckd_classification_oyku.ipynb
+%% Placement: Classification section, directly after Karya's subsection
+%%   "Predicting Diabetes" (karya_classification.tex). No new \section.
+%% Figures to upload to Overleaf (figures/ folder):
+%%   figures/03c_decision_tree.png, figures/03c_model_importance.png,
+%%   figures/03c_confusion_matrices.png, figures/03c_test_curves.png,
+%%   figures/03c_ckd_vs_diabetes.png
+%% New reference: Hanley1982 (block "Section V - Oyku" in references.bib)
+%% Labels used from other sections: sec:dataset, sec:imputation, sec:selection,
+%%   sec:encoding, sec:augmentation, sec:discretization, sec:related,
+%%   sec:clf_diabetes, tab:clf_diabetes_test
+%% ============================================================
+
+\subsection{Predicting CKD}
+\label{sec:clf_ckd}
+
+\textit{Target and data.} The target is the binary CKD label of
+Section~\ref{sec:dataset} (eGFR below 60~mL/min/1.73~m$^2$ or urine
+albumin-to-creatinine ratio (ACR) of at least 30~mg/g). It needs both a serum
+creatinine and a urine measurement, which 28,237 of the 30,989 examined adults
+have; 4,944 of them (17.5\%) have CKD. Most cases are defined by the urine test:
+72.2\% have a raised ACR, 44.7\% a reduced eGFR and only 16.9\% both. The shared
+split function of the group divides the adults into training (60\%, 16,942),
+validation (20\%, 5,647) and test sets (20\%, 5,648), stratified by the label and
+the NHANES release and with the same seed (42) as the diabetes models. Every set
+has a CKD rate of 17.5\% and the same mix of releases. As in
+Section~\ref{sec:clf_diabetes}, the imputation of Section~\ref{sec:imputation},
+the one-hot encoding, scaling, resampling and the models are fitted on the
+training set only, and the test set is used once.
+
+\textit{Same method as for diabetes.} To make the two outcomes directly
+comparable, the CKD models use exactly the setup of
+Section~\ref{sec:clf_diabetes}: the 17 features of Section~\ref{sec:selection}
+with the 7 \emph{was-missing} indicators, the same three classifiers and
+hyperparameter grids, class weights or random oversampling
+(Section~\ref{sec:augmentation}), selection by validation PR-AUC, and the
+threshold with the highest validation F1. Any difference between the two
+outcomes therefore comes from the outcome, not from the method.
+
+\textit{Feature check.} Repeating the relevance and redundancy steps of
+Section~\ref{sec:selection} on the CKD training set shows that the two outcomes
+rely on different features. Age has the highest mutual information with CKD
+(58.5$\times 10^{-3}$ nats), followed by the hypertension diagnosis (32.2),
+systolic blood pressure (27.1) and cardiovascular history (25.5). Waist (6.2) and
+family history of diabetes (2.5), two of the strongest features for diabetes,
+carry little information about CKD, while systolic pressure carries almost twice
+as much as for diabetes. Sex and sleep duration are not relevant for CKD. Because
+the three body-size features are almost equally weak for CKD, the redundancy step
+keeps weight instead of waist. The feature set was nevertheless kept unchanged,
+so that the comparison with diabetes is fair.
+
+\textit{Tuning.} Of the 72 fitted models, class weights gave a slightly higher
+validation PR-AUC than oversampling for all three classifiers (by 0.002--0.010)
+and are used. Within each classifier the hyperparameters mattered little;
+logistic regression, for example, reached almost the same PR-AUC (0.460--0.461)
+for every regularization strength from $C = 0.001$ to $C = 10$.
+Table~\ref{tab:clf_ckd_val} lists the selected models.
+
+\begin{table}[!t]
+\caption{Selected CKD Classifiers and Their Validation Scores}
+\label{tab:clf_ckd_val}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{p{1.55cm}p{2.35cm}rrrr}
+\hline
+\textbf{Model} & \textbf{Hyperparameters} & \textbf{Thr.} & \textbf{Recall} & \textbf{F1} & \textbf{PR-AUC} \\
+\hline
+\raggedright Gradient boosting & \raggedright learning rate 0.1, depth 3, 76 trees & 0.63 & 0.549 & 0.503 & 0.473 \tabularnewline
+\raggedright Logistic regression & \raggedright $C = 0.01$ & 0.59 & 0.603 & 0.492 & 0.461 \tabularnewline
+\raggedright Decision tree & \raggedright depth 8, leaf $\geq$ 50 adults & 0.57 & 0.606 & 0.477 & 0.424 \tabularnewline
+\hline
+\end{tabular}
+\end{table}
+
+\textit{Learned models.} The decision tree (Fig.~\ref{fig:clf_ckd_tree}) has 116
+leaves. Its first question is age: adults up to 60 years have a CKD rate of
+9.5\%, older adults 33.5\%, and above 73 years the rate reaches 49.7\%. Among
+the younger adults a hypertension diagnosis raises the rate from 6.8\% to
+17.4\%; systolic pressure and cardiovascular history follow. The systolic
+cut-offs found by the tree, 132.5 and 139.2~mmHg, lie close to the clinical
+cut-offs of 130 and 140~mmHg used for the blood pressure stages in
+Section~\ref{sec:discretization}. Waist appears only once in the first four
+levels and family history not at all, whereas the diabetes tree asked about
+both at its second level.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/03c_decision_tree.png}
+\caption{First four levels of the decision tree for CKD. Each box shows the
+split question, the share of training adults in the box, the class shares after
+class weighting (a box with [0.50, 0.50] has the overall rate of 17.5\%), and
+the majority class (blue: CKD, orange: no CKD).}
+\label{fig:clf_ckd_tree}
+\end{figure*}
+
+Fig.~\ref{fig:clf_ckd_importance} shows that the other two models agree with the
+tree. Age dominates: its logistic regression coefficient (0.63 per standard
+deviation) is more than twice the next one, and shuffling it lowers the PR-AUC of
+gradient boosting by 0.166, which is 64\% of the summed importance of all
+features. For diabetes, the importance was shared between age, waist and family
+history. Systolic pressure (0.27; 0.024), the hypertension diagnosis (0.24;
+0.018) and cardiovascular history (0.23; 0.012) follow. High cholesterol has a
+coefficient of almost zero, because its information is already contained in age
+and the other diagnoses. A higher income-to-poverty ratio lowers the odds of CKD
+($-0.12$), and non-Hispanic Black adults have higher odds (0.13) at the same age
+and blood pressure.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.85\textwidth]{figures/03c_model_importance.png}
+\caption{(a) The 12 largest coefficients of the logistic regression for CKD
+(standardized inputs; blue raises, orange lowers the odds of CKD). (b) The 12
+most important features of gradient boosting: mean drop in validation PR-AUC
+when the feature is randomly shuffled (10 repeats, $\pm$1 SD).}
+\label{fig:clf_ckd_importance}
+\end{figure*}
+
+\textit{Test results.} Table~\ref{tab:clf_ckd_test} gives the test scores.
+Gradient boosting is best on every score except recall, followed by logistic
+regression and the tree. F1 is only 0.004--0.012 lower than on the validation
+set, so none of the models is strongly overfitted. A paired bootstrap of the
+test set (2,000 resamples) shows that gradient boosting beats both logistic
+regression (F1 difference 0.019, 95\% interval 0.002--0.035) and the tree
+(0.026, 0.008--0.044), while logistic regression and the tree do not differ
+clearly ($-0.010$ to 0.024). The ROC curves of gradient boosting and logistic
+regression nearly coincide, however (Fig.~\ref{fig:clf_ckd_curves}), so part
+of the F1 gap comes from where their thresholds lie.
+
+\begin{table}[!t]
+\caption{CKD Classification on the Test Set ($N = 5{,}648$, 989 Cases)}
+\label{tab:clf_ckd_test}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrrr}
+\hline
+\textbf{Model} & \textbf{Acc.} & \textbf{Prec.} & \textbf{Recall} & \textbf{F1} & \textbf{ROC-AUC} & \textbf{PR-AUC} \\
+\hline
+Gradient boosting & 0.806 & 0.455 & 0.552 & 0.499 & 0.797 & 0.482 \\
+Logistic regression & 0.773 & 0.401 & 0.599 & 0.480 & 0.785 & 0.463 \\
+Decision tree & 0.760 & 0.384 & 0.614 & 0.473 & 0.763 & 0.426 \\
+\hline
+Always ``no CKD'' & 0.825 & 0.000 & 0.000 & 0.000 & 0.500 & 0.175 \\
+\hline
+\end{tabular}
+\end{table}
+
+As for diabetes, every model is less accurate (0.76--0.81) than a model that
+calls everyone healthy (0.825). Fig.~\ref{fig:clf_ckd_confusion} shows the
+trade-offs: gradient boosting finds 546 of the 989 cases with 655 false alarms,
+logistic regression 592 with 885 and the tree 607 with 972. Each model misses
+39--45\% of the cases, and more than half of the flagged adults do not have CKD.
+To find 80\% of the cases, any of the models would have to flag adults of whom
+only about 30\% have CKD (Fig.~\ref{fig:clf_ckd_curves}). Because a flagged
+adult only needs a blood and urine test, a screening programme could still
+choose a lower threshold than the one with the best F1.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.9\textwidth]{figures/03c_confusion_matrices.png}
+\caption{Confusion matrices of the three CKD classifiers on the test set, at the
+thresholds chosen on the validation set. Percentages are shares of each actual
+class (row).}
+\label{fig:clf_ckd_confusion}
+\end{figure*}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figures/03c_test_curves.png}
+\caption{ROC (left) and precision--recall curves (right) of the three CKD
+classifiers on the test set. Dots mark the chosen thresholds; dotted lines show
+random guessing.}
+\label{fig:clf_ckd_curves}
+\end{figure}
+
+\textit{Told and never-told cases.} Of the 989 test cases, only 136 had been told
+by a doctor that they had weak or failing kidneys; 853 (86\%) had never been
+told. All three models find the never-told cases much less often (recall
+0.52--0.59) than the told ones (0.74--0.77), and for each model the 95\% Wilson
+intervals \cite{Wilson1927} of the two groups do not overlap (e.g., gradient
+boosting 0.49--0.56 vs.\ 0.66--0.80). The told cases are older (66.5 vs.\ 61.5
+years), more often have a reduced eGFR (78.7\% vs.\ 38.9\%) and more often
+report hypertension (86.8\% vs.\ 61.2\%) and cardiovascular disease (41.4\% vs.\
+25.1\%), which are the signals the models use. Most never-told cases have early
+damage that is visible only in the urine test.
+
+\subsection{Comparison of the Two Outcomes}
+\label{sec:clf_comparison}
+
+Hypothesis H2 in Section~I states that CKD is harder to predict from
+non-laboratory features than diabetes. Because both outcomes were modelled with
+the same features and method, their test results can be compared directly
+(Fig.~\ref{fig:clf_ckd_vs_diabetes}). Every CKD model scores lower than the
+corresponding diabetes model on every measure. The ROC-AUC, which does not
+depend on the positive rate, is 0.041--0.049 lower for CKD; 95\% intervals for
+the difference, based on the standard error of Hanley and McNeil
+\cite{Hanley1982} and treating the two test sets as independent, lie above zero
+for all three models (gradient boosting 0.018--0.064). The gap is mainly in
+recall (0.55--0.61 vs.\ 0.65--0.69), while precision is similar (0.38--0.46 vs.\
+0.41--0.46). It is moderate rather than large: after dividing the PR-AUC by the
+positive rate, the best models are 2.76 (CKD) and 2.85 (diabetes) times better
+than random guessing. H2 is therefore supported.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/03c_ckd_vs_diabetes.png}
+\caption{Test results of the three classifiers for diabetes
+(Section~\ref{sec:clf_diabetes}) and CKD. GB: gradient boosting; LR: logistic
+regression; DT: decision tree. The ROC-AUC axis starts at 0.5 (random guessing);
+error bars are 95\% intervals \cite{Hanley1982}.}
+\label{fig:clf_ckd_vs_diabetes}
+\end{figure*}
+
+The results point to two reasons. First, the outcomes rely on different
+signals. Body size and family history carry much of the diabetes signal but
+little of the CKD signal; the CKD models depend mostly on age, followed by blood
+pressure and cardiovascular disease, which accompany kidney damage rather than
+reveal it. Second, CKD is more often hidden. For both outcomes, cases unknown to
+the patient are found only about half the time (recall 0.50--0.56 for
+undiagnosed diabetes, 0.52--0.59 for never-told CKD), but they make up about a
+quarter of the diabetes cases and 86\% of the CKD cases. The overall CKD recall
+is therefore dominated by the group that is hardest to find. The CKD models
+(ROC-AUC 0.76--0.80) score above the kidney disease model reviewed in
+Section~\ref{sec:related} (0.68--0.73) \cite{Yoo2026}, but that study used a
+different definition and population.
+
+For both outcomes, gradient boosting is the best model, but its advantage over
+logistic regression is small, and the three classifiers agree on the most
+important features. The choice of outcome thus matters more than the choice of
+algorithm. For screening, the most important limitation is shared: the adults who
+most need a test are found least often, partly because self-reported diagnoses
+reflect contact with doctors. Further limitations for CKD are that the label is
+based on a single measurement, whereas a clinical diagnosis requires the
+abnormality to persist for more than three months \cite{KDIGO2024}, so some
+adults labelled CKD, especially those with only a raised ACR, may not have
+chronic disease; that only 136 test cases had been told of their CKD, so their
+recall is uncertain by about $\pm 0.07$; and that all results are unweighted.

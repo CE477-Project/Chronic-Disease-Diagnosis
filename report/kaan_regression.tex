@@ -1,0 +1,163 @@
+%% ============================================================
+%% Kaan Bilgili -- Regression of HbA1c (Assignment 2, Regression part)
+%% Source: notebooks/03a_hba1c_regression_kaan.ipynb, src/data.py
+%% Placement: Regression section of the report. If the group has not opened
+%%   it yet, use the \section line below; otherwise delete that line and keep
+%%   the subsection. Sam's eGFR subsection belongs in the same section.
+%% Figures to upload to Overleaf (figures/ folder):
+%%   figures/03a_linear_scatter.png, figures/03a_boosting_scatter.png
+%%   (optional: figures/03a_linear_coefficients.png,
+%%    figures/03a_boosting_importance.png, see the commented block)
+%% Labels used from earlier sections: sec:imputation, sec:selection
+%% ============================================================
+
+\section{Regression}
+\label{sec:regression}
+
+\subsection{Predicting HbA1c}
+\label{sec:reg_hba1c}
+
+\textit{Task and data.} The first regression target is glycated haemoglobin
+(HbA1c, \%), the continuous measurement behind the diabetes label. The task
+asks how much of a person's blood-sugar level can be estimated from
+non-laboratory data alone. Of the 30,989 examined adults, 29,461 have an
+HbA1c value. HbA1c is strongly right-skewed (skewness 3.5): the median is
+5.5\%, half of the adults lie between 5.3\% and 5.9\%, the maximum is 17.8\%,
+and about 13\% are at or above the 6.5\% diabetes threshold.
+
+\textit{Setup.} The data are split into 70\% training (20,622 adults) and 30\%
+testing (8,839), stratified by HbA1c quintile and survey cycle, so the two
+sets have nearly the same distribution (means 5.811\% and 5.813\%). The
+features are the 17 selected features (Section~\ref{sec:selection}) and the
+seven \emph{was-missing} indicators, which are computed before imputation.
+Race/ethnicity and marital status are one-hot encoded with the largest group
+as reference (non-Hispanic White; married or living with a partner), which
+gives 29 columns. Laboratory values and outcome labels are never used as
+features. Unlike in Section~\ref{sec:imputation}, every preprocessing step is
+now fitted on the training set only and then applied unchanged to the test
+set: iterative imputation, the encoding and the z-score scaling of the numeric
+and ordinal features. The test set therefore plays no part in building the
+models.
+
+\textit{Models.} We compare two models with a baseline that predicts the
+training mean (5.81\%) for everyone. \emph{Linear regression} (ordinary least
+squares) fits HbA1c as a weighted sum of the 29 columns. \emph{Gradient
+boosting} adds many small regression trees, each correcting the errors of the
+previous ones, and can therefore capture non-linear effects and interactions.
+It uses the scikit-learn defaults (100 trees of depth 3, learning rate 0.1).
+These settings are not tuned, because this task has no validation set and the
+test set must not be used to choose them. The models are evaluated on the test
+set with the root-mean-squared error (RMSE), the mean absolute percentage error
+(MAPE) and Pearson's correlation coefficient $r$ between predicted and true
+values (Table~\ref{tab:reg_hba1c}).
+
+\begin{table}[!t]
+\caption{HbA1c Regression: Test-Set Performance ($n = 8{,}839$)}
+\label{tab:reg_hba1c}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrr}
+\hline
+\textbf{Model} & \textbf{RMSE} & \textbf{vs.\ baseline} & \textbf{MAPE (\%)} & \textbf{$r$} \\
+\hline
+Baseline (training mean) & 1.137 & -- & 10.50 & -- \\
+Linear regression & 1.035 & $-$9.0\% & 9.10 & 0.414 \\
+Gradient boosting & 1.030 & $-$9.4\% & 8.90 & 0.423 \\
+\hline
+\multicolumn{5}{l}{\scriptsize $r$ is undefined for the constant baseline.}
+\end{tabular}
+\end{table}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.42\textwidth]{figures/03a_linear_scatter.png}
+\hfill
+\includegraphics[width=0.42\textwidth]{figures/03a_boosting_scatter.png}
+\caption{True and predicted HbA1c on the test set for linear regression (left)
+and gradient boosting (right). The red line is the least-squares regression
+line through the points; the dashed line marks perfect prediction.}
+\label{fig:reg_hba1c_scatter}
+\end{figure*}
+
+\textit{Results.} Both models beat the baseline on all three metrics, and
+gradient boosting is slightly better than linear regression. The gain is
+modest: RMSE falls by only about 9\%, and with $r \approx 0.42$ the features
+explain about a sixth of the variation in HbA1c ($r^2 \approx 0.17$--$0.18$).
+The difference between the two models (RMSE 1.030 vs.\ 1.035) is small enough
+that one fixed split cannot show a clear advantage of boosting.
+
+Fig.~\ref{fig:reg_hba1c_scatter} shows why the errors stay large. The
+predictions are compressed into a narrow band: 98\% of them lie between 4.8\%
+and 6.9\% for linear regression and between 5.0\% and 7.1\% for gradient
+boosting, although the true values reach 17\%. The regression lines through
+the points have slopes of only 0.17 and 0.18, far below the slope of 1 of
+perfect prediction. The models thus order the adults reasonably well but pull
+every prediction toward the centre of the distribution.
+
+\begin{table}[!t]
+\caption{Test-Set Errors by Clinical HbA1c Range}
+\label{tab:reg_hba1c_ranges}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrr}
+\hline
+\textbf{HbA1c range} & \textbf{$n$} & \textbf{True} & \textbf{Pred.} & \textbf{RMSE} & \textbf{Share of} \\
+ & & \textbf{mean} & \textbf{mean} & & \textbf{sq.\ error} \\
+\hline
+$<$5.7\% (normal) & 5,145 & 5.25 & 5.62 & 0.58 & 18.3\% \\
+5.7--6.4\% (prediabetes) & 2,534 & 5.93 & 6.01 & 0.42 & 4.7\% \\
+$\geq$6.5\% (diabetes) & 1,160 & 8.04 & 6.32 & 2.50 & 77.0\% \\
+\hline
+\multicolumn{6}{l}{\scriptsize Gradient boosting; linear regression gives nearly the same values.}
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:reg_hba1c_ranges} shows where the errors come from. Adults
+with HbA1c in the diabetes range make up 13\% of the test set but cause 77\%
+of the squared error of gradient boosting. Their true mean is 8.04\%, while
+the model predicts 6.32\% on average. In the normal range the model does the
+opposite and overestimates (5.62\% predicted vs.\ 5.25\% true). The
+prediabetes range, which lies near the overall mean, is predicted best. This
+also explains why the metrics seem to disagree. MAPE (about 9\%) looks small,
+because most adults have HbA1c near 5.5\% and are predicted reasonably well.
+RMSE is dominated by the few large errors in the diabetes range.
+
+\textit{Learned models.} The linear coefficients are adjusted for all other
+features and describe associations, not causes. Compared with non-Hispanic
+White adults, the predicted HbA1c is 0.31 percentage points higher for
+non-Hispanic Asian, 0.27 for Mexican American and 0.26 for non-Hispanic Black
+adults. Family history of diabetes adds 0.28 points, but its values for
+2021--2023 are imputed, so part of this effect may come from the features they
+were predicted from. Waist, age and a diagnosis of high cholesterol each add
+about 0.19 points per standard deviation or per diagnosis. In gradient
+boosting, age is by far the most important feature (importance 0.30),
+followed by waist (0.18) and family history (0.14). The two models therefore
+rely on largely the same information.
+
+%% Optional figure (if there is space):
+%% \begin{figure*}[!t]
+%% \centering
+%% \includegraphics[width=0.42\textwidth]{figures/03a_linear_coefficients.png}
+%% \hfill
+%% \includegraphics[width=0.42\textwidth]{figures/03a_boosting_importance.png}
+%% \caption{Learned HbA1c models: linear regression coefficients per standard
+%% deviation or per 0/1 group (left) and gradient boosting feature importance
+%% (right).}
+%% \label{fig:reg_hba1c_models}
+%% \end{figure*}
+
+\textit{Discussion.} Non-laboratory features carry a real but limited signal
+about blood sugar. They push the predictions in the expected direction but
+explain only about a sixth of the variation. A more flexible model hardly
+helps: gradient boosting improves RMSE by less than 1\% over linear
+regression, so the limit lies in the information the features contain, not in
+the shape of the model. The models are better at \emph{ranking} adults by risk
+than at \emph{estimating} their HbA1c level, and they systematically
+underestimate the adults with the highest values, who matter most clinically.
+For screening, the classification of diabetes is therefore the better framing,
+since it only needs the ranking. Two possible improvements were not tried here,
+to keep the comparison simple: modelling $\log(\mathrm{HbA1c})$ to reduce the
+influence of the long right tail, and tuning gradient boosting on a validation
+split cut from the training set.

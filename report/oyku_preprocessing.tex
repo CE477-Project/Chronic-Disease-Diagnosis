@@ -1,19 +1,3 @@
-%% ============================================================
-%% Sine Oyku Yasar -- discretization, normalization and standardization,
-%% one-hot encoding, PCA (Sec. IV)
-%% Source: notebooks/02d_preprocessing_oyku.ipynb
-%% Placement: Section IV, after \subsection{Feature Selection} and before
-%%   \subsection{Data Augmentation} (karya_preprocessing.tex). These
-%%   subsections use the 17 features selected there.
-%% Figures to upload to Overleaf:
-%%   figures/02d_discretization_prevalence.png, figures/02d_sbp_binning_comparison.png,
-%%   figures/02d_scaling_before_after.png, figures/02d_onehot_codes_vs_columns.png,
-%%   figures/02d_pca_scree.png, figures/02d_pca_2d.png, figures/02d_pca_3d.png
-%% References used (added to references.bib): WHO2000, Whelton2018, NCEP2002,
-%%   Wilson1927, Newcombe1998; Bang2009 is already there.
-%% ============================================================
-
-
 \subsection{Discretization}
 \label{sec:discretization}
 
@@ -93,14 +77,14 @@ All adults & 30,989 & 100 & 18.7 & 17.5 \\
 \end{tabular}
 \end{table}
 
-\begin{figure*}[!t]
+\begin{figure}[!t]
 \centering
-\includegraphics[width=0.85\textwidth]{figures/02d_discretization_prevalence.png}
+\includegraphics[width=\columnwidth]{figures/02d_discretization_prevalence.png}
 \caption{Diabetes and CKD prevalence in each clinical group, with 95\% Wilson
 confidence intervals. Dashed lines mark the prevalence among all examined
 adults; $n$ is the number of adults in each group.}
 \label{fig:bins}
-\end{figure*}
+\end{figure}
 
 \textit{Clinical vs.\ data-driven bins.} To show why clinical cut-offs are
 used, systolic blood pressure is also divided into four bins by two
@@ -120,15 +104,15 @@ every step marks a real increase in CKD (10.7\%, 14.5\%, 22.4\% and 36.4\%)
 and diabetes (11.9\% to 30.0\%), and they can be compared with other studies.
 We therefore keep the clinical bins.
 
-\begin{figure*}[!t]
+\begin{figure}[!t]
 \centering
-\includegraphics[width=0.9\textwidth]{figures/02d_sbp_binning_comparison.png}
+\includegraphics[width=\columnwidth]{figures/02d_sbp_binning_comparison.png}
 \caption{Systolic blood pressure divided into four bins by clinical
 (ACC/AHA~2017), equal-width and equal-frequency cut-offs. Top: distribution and
 cut-offs. Bottom: diabetes and CKD prevalence and the share of adults in each
 bin.}
 \label{fig:sbpbins}
-\end{figure*}
+\end{figure}
 
 
 \subsection{Normalization and Standardization}
@@ -169,15 +153,15 @@ because of the top-coding. Robust scaling gives the middle half of the adults
 the same width in every feature and keeps the extremes (systolic pressure up
 to 5.0).
 
-\begin{figure*}[!t]
+\begin{figure}[!t]
 \centering
-\includegraphics[width=0.95\textwidth]{figures/02d_scaling_before_after.png}
+\includegraphics[width=\columnwidth]{figures/02d_scaling_before_after.png}
 \caption{Systolic blood pressure (top) and age (bottom) before scaling and after
 min-max normalization, z-score standardization and robust scaling. The shaded
 band contains the middle 98\% of the adults; the vertical line marks the
 median.}
 \label{fig:scaling}
-\end{figure*}
+\end{figure}
 
 \textit{Decision.} Min-max normalization is the least suitable choice for
 systolic and diastolic pressure and waist, whose outliers set the scale. We
@@ -224,15 +208,15 @@ are the oldest racial group (53.7 years on average), and widowed, divorced or
 separated adults are 61.1 years old on average. A model that includes age and
 the one-hot columns can separate these effects.
 
-\begin{figure*}[!t]
+\begin{figure}[!t]
 \centering
-\includegraphics[width=0.9\textwidth]{figures/02d_onehot_codes_vs_columns.png}
+\includegraphics[width=\columnwidth]{figures/02d_onehot_codes_vs_columns.png}
 \caption{(a) Diabetes and CKD prevalence of each race/ethnicity group against
 its NHANES code, with the straight line fitted when the code is used as a
 number. (b) Prevalence difference between each one-hot group and the reference
 group, with 95\% confidence intervals (Newcombe's method \cite{Newcombe1998}).}
 \label{fig:onehot}
-\end{figure*}
+\end{figure}
 
 
 \subsection{Principal Component Analysis}
@@ -309,14 +293,14 @@ almost disappears from it (0.05); blood pressure and age move to PC2.
 \end{tabular}
 \end{table}
 
-\begin{figure*}[!t]
+\begin{figure}[!t]
 \centering
-\includegraphics[width=0.8\textwidth]{figures/02d_pca_scree.png}
+\includegraphics[width=\columnwidth]{figures/02d_pca_scree.png}
 \caption{Scree plots: variance explained by each principal component (bars)
 and cumulative variance (line) for the six numeric features of the selected
 set (left) and all ten numeric features (right). The dashed line marks 80\%.}
 \label{fig:scree}
-\end{figure*}
+\end{figure}
 
 \textit{Visualization.} Fig.~\ref{fig:pca2d} shows the training adults on the
 first two components. In the biplot, systolic pressure points along PC1, sleep
@@ -334,9 +318,9 @@ Fig.~\ref{fig:pca3d} adds PC3, which together with PC1 and PC2 explains
 64.3\% of the variance. PC3 is almost entirely income, and the cases are spread
 along it like the other adults, so the third dimension adds no separation.
 
-\begin{figure*}[!t]
+\begin{figure}[!t]
 \centering
-\includegraphics[width=0.85\textwidth]{figures/02d_pca_2d.png}
+\includegraphics[width=\columnwidth]{figures/02d_pca_2d.png}
 \caption{First two principal components of the six numeric features (training
 adults). Top: biplot of 2,000 randomly sampled adults, coloured by diabetes
 (left) and CKD (right); arrows show the loadings (stretched for visibility).
@@ -344,16 +328,16 @@ Bottom: prevalence of diabetes (left) and CKD (right) in each hexagon, for all
 training adults with a known label (hexagons with fewer than 15 adults are
 hidden).}
 \label{fig:pca2d}
-\end{figure*}
+\end{figure}
 
-\begin{figure*}[!t]
+\begin{figure}[!t]
 \centering
-\includegraphics[width=0.85\textwidth]{figures/02d_pca_3d.png}
+\includegraphics[width=\columnwidth]{figures/02d_pca_3d.png}
 \caption{First three principal components of the six numeric features for
 2,000 randomly sampled training adults, coloured by diabetes (left) and CKD
 (right).}
 \label{fig:pca3d}
-\end{figure*}
+\end{figure}
 
 \textit{Summary.} The six selected numeric features are largely independent,
 so PCA does not reduce them to a few components. Its main uses here are to
