@@ -1,0 +1,224 @@
+%% ============================================================
+%% Ensemble learning for diabetes (Assignment 3, Ensemble Learning part)
+%% and the Random Forest feature importance (Assignment 3, bonus)
+%% Source: notebooks/04a_ensemble_karya.ipynb
+%% Placement: (A) is a new section after Clustering; (B) belongs in the
+%%   Interpretable AI section. If that section is already open, delete its
+%%   \section line and keep the subsection.
+%% Figures to upload to Overleaf (figures/ folder):
+%%   figures/04a_adaboost_tuning.png, figures/04a_rf_tuning.png,
+%%   figures/04a_confusion_matrices.png, figures/04a_rf_importance.png
+%% Labels used from earlier sections: sec:clf_diabetes, sec:related
+%% ============================================================
+
+%% ---- (A) Ensemble Learning ----
+
+\section{Ensemble Learning}
+\label{sec:ensemble}
+
+\textit{Setup.} The ensembles predict the diabetes label with the same data as
+Section~\ref{sec:clf_diabetes}: the same 60/20/20 split (17,676 training,
+5,892 validation and 5,893 test adults), iterative imputation fitted on the
+training set only, and the 17 selected features with the 7 \emph{was-missing}
+indicators (29 columns). The selected base algorithm is the decision tree. The
+single tree of Section~\ref{sec:clf_diabetes} (depth 8, at least 100 adults
+per leaf, validation PR-AUC 0.490) is the reference that both ensembles have to
+beat. Class imbalance is handled with class weights. Hyperparameters are chosen
+by validation PR-AUC, the threshold of each model is set to maximize F1 on the
+validation set, and the test set is used once.
+
+\textit{AdaBoost.} AdaBoost trains trees one after another. After each tree,
+the misclassified adults receive a larger weight, so the next tree concentrates
+on them, and the final prediction is a weighted vote. We tuned the depth of the
+trees (1--4), the learning rate (0.1, 0.5, 1.0) and the number of trees (up to
+600). Fig.~\ref{fig:ens_adaboost} shows that the two hyperparameters interact.
+With a learning rate of 0.1 all curves rise and then flatten, and more trees
+never reduce the score. With a rate of 1.0, the deeper trees stop improving
+early: for depth~4 the training PR-AUC keeps rising from 0.56 to 0.61 while the
+validation PR-AUC stays at 0.49. AdaBoost gives ever more weight to the hardest
+adults, and with large steps the later trees learn their noise. Stumps (depth~1)
+hardly overfit, but they cannot combine two features in one tree and reach only
+0.53. The chosen model has 310 trees of depth~4 and a learning rate of 0.1
+(validation PR-AUC 0.540).
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/04a_adaboost_tuning.png}
+\caption{Validation PR-AUC of AdaBoost after every 10 trees, for four tree
+depths and three learning rates. Dots mark the best point of each curve; the
+dotted line is the single decision tree.}
+\label{fig:ens_adaboost}
+\end{figure*}
+
+\textit{Random Forest.} A Random Forest trains 500 deep trees independently,
+each on a bootstrap sample of the training adults and with a random subset of
+features at each split, and averages their votes. We tuned the number of
+features per split (3, $\sqrt{29} \approx 5$ or 14) and the minimum leaf size
+(1--100 adults). The forest was much less sensitive to these settings than
+AdaBoost: the validation PR-AUC of the 18 settings lies between 0.497 and
+0.533. Fig.~\ref{fig:ens_rf}a shows why. Fully grown trees fit the training data
+perfectly (training PR-AUC 1.000), yet their average still beats the single
+regularized tree on the validation set, because each tree overfits in its own
+way and the errors cancel in the vote. The forest is worse only at the
+extremes: with 14 features per split the trees become too similar, and with
+leaves of 50 or more adults they become too coarse. Adding trees never hurts
+(Fig.~\ref{fig:ens_rf}b); the score is stable from about 50 trees. The chosen
+forest uses $\sqrt{29}$ features per split and at least 10 adults per leaf
+(validation PR-AUC 0.533).
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.9\textwidth]{figures/04a_rf_tuning.png}
+\caption{Random Forest tuning. (a) Training (dashed) and validation (solid)
+PR-AUC against the minimum leaf size, for three numbers of features per split.
+(b) Validation PR-AUC of the chosen setting as trees are added, with the single
+tree and the chosen AdaBoost model for reference.}
+\label{fig:ens_rf}
+\end{figure*}
+
+\textit{Test results.} Table~\ref{tab:ens_test} compares the models on the test
+set. AdaBoost has the highest F1 (0.532), ROC-AUC (0.838) and PR-AUC (0.535),
+followed by the Random Forest and, at a clear distance, by the single tree. A
+paired bootstrap of the test set (2,000 resamples) shows that both ensembles
+beat the tree: the 95\% intervals of the PR-AUC differences are 0.044--0.082
+for AdaBoost and 0.037--0.073 for the Random Forest. The difference between
+the two ensembles is not significant (F1 $+0.007$, interval $-0.007$ to
+$+0.021$; PR-AUC $+0.008$, interval $-0.004$ to $+0.020$). Both ensembles are
+on the level of the gradient boosting and logistic regression models of
+Section~\ref{sec:clf_diabetes}, which were evaluated on the same test adults.
+Accuracy is again misleading, since calling everyone healthy gives the highest
+value.
+
+\begin{table}[!t]
+\caption{Diabetes Classification on the Test Set ($N = 5{,}893$, 1,101 Cases)}
+\label{tab:ens_test}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{lrrrrrr}
+\hline
+\textbf{Model} & \textbf{Acc.} & \textbf{Prec.} & \textbf{Recall} & \textbf{F1} & \textbf{ROC-AUC} & \textbf{PR-AUC} \\
+\hline
+AdaBoost & 0.795 & 0.463 & 0.625 & 0.532 & 0.838 & 0.535 \\
+Random Forest & 0.811 & 0.494 & 0.560 & 0.525 & 0.835 & 0.527 \\
+Decision tree & 0.755 & 0.405 & 0.664 & 0.503 & 0.809 & 0.471 \\
+\hline
+\multicolumn{7}{l}{\textit{From Section~\ref{sec:clf_diabetes}, same test set:}} \\
+Gradient boosting & 0.794 & 0.464 & 0.649 & 0.541 & 0.838 & 0.532 \\
+Logistic regression & 0.775 & 0.436 & 0.688 & 0.534 & 0.834 & 0.521 \\
+\hline
+Always ``no diabetes'' & 0.813 & 0.000 & 0.000 & 0.000 & 0.500 & 0.187 \\
+\hline
+\end{tabular}
+\end{table}
+
+Fig.~\ref{fig:ens_confusion} shows that the models differ mainly in how many
+adults they flag. The tree flags 1,807 adults and finds 731 cases (66\%);
+AdaBoost flags 1,486 and finds 688 (62\%); the Random Forest flags 1,249 and
+finds 617 (56\%). The ensembles make each positive prediction more reliable:
+for every case found, the tree raises 1.47 false alarms, AdaBoost 1.16 and the
+Random Forest 1.02. The F1-optimal thresholds turn this gain into fewer tests
+rather than into more cases found. In screening, a missed case costs more than
+an extra HbA1c test, so a lower threshold would be preferable.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.9\textwidth]{figures/04a_confusion_matrices.png}
+\caption{Confusion matrices of the single decision tree and the two ensembles
+on the test set, at the thresholds chosen on the validation set. Percentages
+are shares of each actual class (row).}
+\label{fig:ens_confusion}
+\end{figure*}
+
+\textit{Undiagnosed cases.} Hypothesis H3 (Section~I) states that ensembles
+improve mainly the detection of undiagnosed cases. At the chosen thresholds,
+the ensembles find \emph{fewer} of the 277 undiagnosed test cases than the tree
+(Table~\ref{tab:ens_undx}), but this mixes model quality with the choice of
+threshold, because they also flag fewer adults. Two comparisons remove the
+threshold. First, the ensembles rank undiagnosed cases better than the tree
+(ROC-AUC against adults without diabetes 0.78 vs 0.75), but they improve
+diagnosed cases by the same amount (0.86 vs 0.83). Second, when every model
+flags the same 1,807 adults, the ensembles find more cases overall (recall 0.71
+vs 0.66), but the whole gain comes from diagnosed cases; among undiagnosed cases
+they find as many as the tree (0.55 vs 0.56). H3 is therefore not supported.
+The gap between diagnosed and undiagnosed cases (H4) remains in every model,
+which suggests that the additional signal found by combining features helps
+mostly with cases that are already easier to recognize.
+
+\begin{table}[!t]
+\caption{Diagnosed (824) and Undiagnosed (277) Test Cases}
+\label{tab:ens_undx}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrrr}
+\hline
+ & \multicolumn{2}{c}{\textbf{ROC-AUC}\textsuperscript{a}} & \multicolumn{2}{c}{\textbf{Recall, own thr.}} & \multicolumn{2}{c}{\textbf{Recall, 1,807 fl.}\textsuperscript{b}} \\
+\textbf{Model} & \textbf{Dx} & \textbf{Undx} & \textbf{Dx} & \textbf{Undx} & \textbf{Dx} & \textbf{Undx} \\
+\hline
+Decision tree & 0.827 & 0.754 & 0.699 & 0.560 & 0.699 & 0.560 \\
+AdaBoost & 0.858 & 0.782 & 0.680 & 0.462 & 0.758 & 0.549 \\
+Random Forest & 0.854 & 0.778 & 0.618 & 0.390 & 0.761 & 0.552 \\
+\hline
+\multicolumn{7}{l}{\scriptsize \textsuperscript{a}Each group of cases against all test adults without diabetes.} \\
+\multicolumn{7}{l}{\scriptsize \textsuperscript{b}Every model flags the same 1,807 adults as the tree.} \\
+\end{tabular}
+\end{table}
+
+\textit{Discussion.} Combining trees clearly helps, but \emph{how} they are
+combined makes no measurable difference on this data. AdaBoost and the Random
+Forest reach the same level by opposite routes: AdaBoost reduces the bias of
+weak trees and must be tuned carefully, because a high learning rate makes it
+overfit; the Random Forest reduces the variance of strong trees, is almost
+insensitive to its settings, and can be trained in parallel. When little tuning
+is possible, the Random Forest is therefore the safer choice. Four different
+models (the two ensembles, gradient boosting and logistic regression) end within
+0.015 PR-AUC of one another, which agrees with the narrow range of results in
+Section~\ref{sec:related}. The limit lies in the information carried by the
+non-laboratory features, not in the flexibility of the model. The comparison
+rests on one fixed split, the undiagnosed recall is uncertain by about
+$\pm 0.06$ because there are only 277 such cases, and all results are
+unweighted.
+
+
+%% ---- (B) Interpretable AI: Random Forest feature importance ----
+
+\section{Interpretable AI}
+\label{sec:interpretable}
+
+\subsection{Feature Importance of the Random Forest}
+\label{sec:xai_rf}
+
+Fig.~\ref{fig:xai_rf} shows two measures of importance for the Random Forest of
+Section~\ref{sec:ensemble}. The impurity-based importance (MDI) sums, over all
+splits on a feature, the decrease in Gini impurity on the training data. The
+permutation importance shuffles one feature at a time in the validation set and
+records the drop in PR-AUC (10 repeats). Both measures put age, waist and
+family history of diabetes first. By permutation these three dominate: shuffling
+them lowers the PR-AUC by 0.090, 0.078 and 0.080, while the next feature, the
+hypertension diagnosis, accounts for 0.025. These are the same three features
+that lead the models of Section~\ref{sec:clf_diabetes}, so the forest has not
+found a different kind of signal.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.85\textwidth]{figures/04a_rf_importance.png}
+\caption{Feature importance of the Random Forest for diabetes. (a) Mean
+decrease in Gini impurity on the training data (MDI). (b) Drop in validation
+PR-AUC when the feature is randomly shuffled (10 repeats, $\pm$1 SD).}
+\label{fig:xai_rf}
+\end{figure*}
+
+The two measures disagree for continuous features with many possible split
+points. Systolic blood pressure is fifth by MDI but eleventh by permutation
+(0.005), and sleep duration is twelfth by MDI but not among the 15 most
+important features by permutation. Deep trees split on such features many
+times to separate small groups of training adults; these splits reduce the
+impurity on the training data, which MDI counts, but do not help on new adults.
+Systolic pressure is also correlated with age and the hypertension diagnosis,
+so the forest can fall back on them when it is shuffled. Overall the two
+rankings agree well (Spearman correlation 0.91), but only permutation
+importance measures how much the model relies on a feature for new adults.
+Eleven of the 29 columns change the PR-AUC by at most 0.001 when shuffled, among
+them six of the seven \emph{was-missing} indicators, so the forest hardly uses
+them.
