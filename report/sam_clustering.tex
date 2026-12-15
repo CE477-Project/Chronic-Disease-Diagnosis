@@ -1,0 +1,340 @@
+%% ============================================================
+%% Sam -- Clustering (Assignment 3, Clustering part)
+%% Source: notebooks/04c_clustering_sam.ipynb
+%% Placement: replaces the commented-out template block "% \section{Clustering}",
+%%   after the Association Mining section and before \section{Ensemble Learning}.
+%% Figures to upload to Overleaf (figures/ folder):
+%%   figures/04c_kmeans_selection.png, figures/04c_kmeans_centroids.png,
+%%   figures/04c_kmeans_clusters.png, figures/04c_dendrograms.png,
+%%   figures/04c_dbscan.png, figures/04c_undiagnosed_by_cluster.png
+%% References used: Rousseeuw1987, Hubert1985, Ester1996, Schubert2017 (new,
+%%   added at the end of references.bib), Wilson1927, Kroenke2001 (already there)
+%% Labels used from other sections: sec:imputation, sec:pca, sec:correlation
+%% New labels all start with sec:clu, tab:clu or fig:clu.
+%% ============================================================
+
+\section{Clustering}
+\label{sec:clustering}
+
+\subsection{Setup}
+\label{sec:clu_setup}
+
+\textit{Goal and features.} Clustering groups the adults without using any
+outcome, and hypothesis H6 (Section~I) asks whether lifestyle-based groups
+differ in how many of their cases are undiagnosed. We therefore cluster the
+30,989 examined adults on eight features that describe how people live and
+their social position: age, income-to-poverty ratio, education, waist,
+smoking, sedentary time, sleep duration and the PHQ-9 score. The diagnosis
+features (hypertension, high cholesterol, cardiovascular disease) and family
+history are left out, because they reflect contact with doctors and would
+build the answer to H6 into the clusters. Blood pressure is a clinical
+measurement, and sex, race/ethnicity and marital status are binary or nominal,
+so a Euclidean distance on them would be dominated by their 0/1 columns. The
+labels (diabetes, CKD, undiagnosed, unaware) are used only after clustering,
+to compare the clusters.
+
+\textit{Preprocessing.} Missing feature values are filled with the iterative
+imputation of Section~\ref{sec:imputation}, fitted on all examined adults,
+since clustering has no test set. All three algorithms use Euclidean
+distances, so the features are z-scored; otherwise sedentary time, with a
+standard deviation of 204 minutes, would decide the clusters on its own. The
+eight features are only weakly related (largest absolute Spearman correlation
+0.50, between education and income; mean 0.10), so clearly separated groups
+are not expected (Section~\ref{sec:correlation}).
+
+\subsection{K-means}
+\label{sec:clu_kmeans}
+
+\textit{Choice of k.} K-means was run for $k = 2, \ldots, 8$ (10 random starts
+each). The inertia falls smoothly without a clear elbow, and the mean
+silhouette coefficient \cite{Rousseeuw1987} is low for every $k$
+(0.126--0.148; Fig.~\ref{fig:clu_selection}), so most adults lie close to the
+border between two clusters. $k = 2$ has the highest silhouette but only
+separates adults by social position (mean income-to-poverty ratio 3.76 vs.\
+1.44). Among $k \geq 3$, $k = 6$ (0.138) and $k = 5$ (0.137) are almost
+equal; we use the smaller value, since the sixth cluster only separates adults
+with a very large waist from several of the five groups.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figures/04c_kmeans_selection.png}
+\caption{Choice of the number of K-means clusters: (a) inertia and (b) mean
+silhouette coefficient (5,000 sampled adults) for $k = 2$ to 8. The dashed
+line marks the chosen $k = 5$.}
+\label{fig:clu_selection}
+\end{figure}
+
+\textit{Sizes and centroids.} Table~\ref{tab:clu_centroids} gives the size and
+the centroid of each cluster in the original units, and
+Fig.~\ref{fig:clu_centroids} shows the centroids as z-scores. The clusters
+are numbered by mean age and named after their most distinctive features.
+C1 (\emph{young adults}, 20.6\%) has a mean age of 32.6, almost no smokers and
+the smallest waist. C2 (\emph{smokers, low income}, 17.1\%) consists nearly
+entirely of current smokers. C3 (\emph{depressive symptoms, large waist},
+8.9\%) has a mean PHQ-9 score of 13.4, which is in the moderate range
+\cite{Kroenke2001} and about four times the overall mean, together with the largest
+waist (111.7~cm), long sedentary time and the shortest sleep. C4
+(\emph{educated, higher income, sedentary}, 30.6\%) has an income-to-poverty
+ratio of 4.35, 63.6\% college graduates and the longest sedentary time. C5
+(\emph{older, less educated}, 22.8\%) has a mean age of 66.0 and the lowest
+education. Each cluster is defined by one or two features, but the silhouette
+of 0.137 shows that the borders between them are not sharp.
+
+\begin{table}[!t]
+\caption{K-means Clusters: Size and Centroid (Original Units)}
+\label{tab:clu_centroids}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2pt}
+\begin{tabular}{lrrrrrrrrr}
+\hline
+ & \textbf{$n$} & \textbf{Age} & \textbf{PIR} & \textbf{Edu.} & \textbf{Waist} & \textbf{Smok.} & \textbf{Sed.} & \textbf{Sleep} & \textbf{PHQ-9} \\
+\hline
+C1 & 6,380 & 32.6 & 1.83 & 3.65 & 92.1 & 0.10 & 308 & 7.41 & 2.54 \\
+C2 & 5,285 & 46.2 & 1.72 & 3.13 & 98.0 & 1.87 & 331 & 7.07 & 3.14 \\
+C3 & 2,760 & 51.3 & 1.68 & 3.24 & 111.7 & 0.91 & 437 & 6.85 & 13.44 \\
+C4 & 9,487 & 53.4 & 4.35 & 4.55 & 100.1 & 0.32 & 447 & 7.29 & 1.99 \\
+C5 & 7,077 & 66.0 & 1.76 & 2.62 & 105.3 & 0.39 & 310 & 7.87 & 2.43 \\
+\hline
+All & 30,989 & 50.6 & 2.55 & 3.57 & 100.3 & 0.61 & 367 & 7.37 & 3.42 \\
+\hline
+\multicolumn{10}{p{0.95\columnwidth}}{\scriptsize PIR: income-to-poverty ratio; Edu.: education (1--5); Smok.: smoking (0 never, 1 former, 2 current); Sed.: sedentary time (min/day); waist in cm; sleep in hours.} \\
+\end{tabular}
+\end{table}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.72\textwidth]{figures/04c_kmeans_centroids.png}
+\caption{Centroids of the five K-means clusters. Colours show the centroid as a
+z-score (red above, blue below the mean of all adults); numbers give it in the
+original units.}
+\label{fig:clu_centroids}
+\end{figure*}
+
+\textit{Visualization.} Fig.~\ref{fig:clu_kmeans} projects the clusters on the
+first two principal components of the eight z-scored features, which keep
+only 38.0\% of the variance. PC1 is a social-position axis (loadings 0.60 for
+income and 0.59 for education), with C4 at its right end; PC2 mainly combines
+waist and sedentary time, with C3 at its top. The clusters touch without gaps:
+K-means divides one continuous cloud into regions rather than finding separate
+groups. In the plane of age and PHQ-9, C3 is the only cluster with high
+scores, at every age, while C1 and C5 divide the age axis.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.9\textwidth]{figures/04c_kmeans_clusters.png}
+\caption{K-means clusters for 4,000 randomly sampled adults: (a) on the first
+two principal components of the eight z-scored features and (b) on age and
+PHQ-9 (jittered). Crosses mark the centroids.}
+\label{fig:clu_kmeans}
+\end{figure*}
+
+\subsection{Hierarchical Clustering}
+\label{sec:clu_hier}
+
+Agglomerative clustering needs the distance between every pair of adults,
+which for 30,989 adults would be about 480 million distances, and a
+dendrogram with that many leaves cannot be read. Single and complete linkage
+are therefore applied to a random sample of 2,000 adults, whose feature means
+are close to those of all adults. Fig.~\ref{fig:clu_dendro} shows the two
+dendrograms and Table~\ref{tab:clu_hier} the result of cutting each into five
+clusters.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.9\textwidth]{figures/04c_dendrograms.png}
+\caption{Dendrograms of (a) single and (b) complete linkage for 2,000 randomly
+sampled adults (Euclidean distance on the z-scored features). The dashed line
+marks the cut into five clusters; branches below it are coloured by cluster.}
+\label{fig:clu_dendro}
+\end{figure*}
+
+\begin{table}[!t]
+\caption{Hierarchical Clustering Cut into Five Clusters (Sample of 2,000)}
+\label{tab:clu_hier}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lp{2.6cm}rrr}
+\hline
+\textbf{Method} & \textbf{Cluster sizes} & \textbf{Coph.\ $r$} & \textbf{Silh.} & \textbf{ARI} \\
+\hline
+Single linkage & 1,996, 1, 1, 1, 1 & 0.590 & 0.277 & 0.001 \\
+Complete linkage & 980, 690, 141, 134, 55 & 0.295 & 0.046 & 0.094 \\
+K-means & 623, 484, 393, 330, 170 & -- & 0.138 & 1 \\
+\hline
+\multicolumn{5}{p{0.95\columnwidth}}{\scriptsize Coph.\ $r$: cophenetic correlation; Silh.: silhouette; ARI: adjusted Rand index with the K-means clusters of the same adults \cite{Hubert1985}.} \\
+\end{tabular}
+\end{table}
+
+\textit{Single linkage} shows the typical chaining effect. A cluster grows
+whenever any one of its members is close to an outside adult, so the sample is
+absorbed into one cluster step by step and the dendrogram looks like a
+staircase. Cut into five clusters, it leaves one cluster of 1,996 adults and
+four single adults; even at 100 clusters, the largest still holds 1,883 adults
+and 88 clusters are single adults. Its high silhouette and cophenetic
+correlation only reflect that one cluster contains almost everyone.
+
+\textit{Complete linkage} merges clusters by their farthest pair of members
+and gives compact clusters with clearly separated branches. The three small
+clusters are the tails of the data: severe depressive symptoms (55 adults,
+mean PHQ-9 17.2), a very large waist (141 adults, mean 133~cm), and older
+adults with short sleep and raised PHQ-9 scores (134 adults). The two large
+clusters differ mainly in income (income-to-poverty ratio 2.2 vs.\ 3.3) and
+sleep (8.0 vs.\ 6.6~hours). Some profiles recur in K-means: 47 of the 55
+adults with severe symptoms belong to C3, and 365 of the 690 higher-income
+adults to C4. Overall, however, the agreement with K-means is low (adjusted
+Rand index 0.094), and the silhouette of complete linkage (0.046) is lower than
+that of K-means on the same adults (0.138). That different algorithms divide
+the same data in different ways is a further sign that no strong natural
+groups exist.
+
+\subsection{DBSCAN}
+\label{sec:clu_dbscan}
+
+DBSCAN \cite{Ester1996} forms clusters from regions where adults lie densely
+and labels adults in sparse regions as noise. Following the usual rule of
+thumb \cite{Schubert2017}, the minimum number of neighbours is twice the
+number of features (16), and the radius $\varepsilon$ is read from the knee of
+the sorted distances to the 16th nearest neighbour
+(Fig.~\ref{fig:clu_dbscan}a). The knee lies at the 90.5th percentile, at
+$\varepsilon = 1.57$.
+
+\begin{table}[!t]
+\caption{DBSCAN Results for Different Radii (\textit{minPts} $= 16$, $N = 30{,}989$)}
+\label{tab:clu_dbscan}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{rrrr}
+\hline
+\textbf{$\varepsilon$} & \textbf{Clusters} & \textbf{Noise \%} & \textbf{Largest cluster} \\
+\hline
+0.6 & 8 & 93.6 & 1,791 \\
+0.8 & 23 & 66.2 & 4,209 \\
+1.0 & 3 & 33.4 & 13,975 \\
+1.2 & 4 & 14.1 & 16,252 \\
+1.4 & 1 & 6.1 & 29,101 \\
+1.57\textsuperscript{a} & 1 & 2.9 & 30,081 \\
+2.0 & 1 & 0.4 & 30,857 \\
+\hline
+\multicolumn{4}{l}{\scriptsize \textsuperscript{a}Knee of the k-distance plot (chosen value).}
+\end{tabular}
+\end{table}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figures/04c_dbscan.png}
+\caption{DBSCAN with \textit{minPts} $= 16$. (a) Sorted distance of every adult
+to its 16th nearest neighbour. (b) Clusters at the knee, $\varepsilon = 1.57$,
+and (c) at $\varepsilon = 1.0$, shown on the first two principal components
+for 4,000 sampled adults; grey points are noise.}
+\label{fig:clu_dbscan}
+\end{figure*}
+
+At the knee, DBSCAN finds a single cluster of 30,081 adults and 908 noise
+points (2.9\%), and the same holds for every $\varepsilon \geq 1.4$
+(Table~\ref{tab:clu_dbscan}). Smaller radii do not reveal hidden groups: at
+$\varepsilon = 0.6$--0.8 most adults become noise and the clusters are small
+fragments of the dense centre. At $\varepsilon = 1.0$ DBSCAN does report three
+large clusters (13,975, 4,378 and 2,272 adults), but they are exactly the
+never, former and current smokers; no cluster contains two smoking levels.
+Smoking has only three values, which lie 1.3 standard deviations apart after
+z-scoring, and a small radius cannot bridge these gaps. The clusters are
+therefore an artefact of a discrete feature. When smoking and education are
+removed, DBSCAN never finds a second cluster with more than 62 adults, at any
+radius. The noise points at $\varepsilon = 1.57$ form the sparse edge of the
+data: compared with the cluster, they have a much higher PHQ-9 score (13.6
+vs.\ 3.1), more sedentary time (551 vs.\ 361~minutes), a larger waist (115.5
+vs.\ 99.8~cm) and higher rates of diabetes (34.7\% vs.\ 18.2\%) and CKD
+(27.3\% vs.\ 17.2\%). On these data DBSCAN acts as an outlier detector rather
+than as a clustering method.
+
+\subsection{Undiagnosed Cases Across the Clusters}
+\label{sec:clu_h6}
+
+To test H6, Table~\ref{tab:clu_h6} and Fig.~\ref{fig:clu_h6} compare the
+K-means clusters, which are the only clusters that cover the whole
+population, by the prevalence of each outcome and by its undiagnosed share:
+the undiagnosed diabetes cases among all diabetes cases, and the CKD cases
+never told of weak or failing kidneys among all CKD cases.
+
+\begin{table}[!t]
+\caption{Prevalence and Undiagnosed Share by K-means Cluster}
+\label{tab:clu_h6}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2pt}
+\begin{tabular}{lrrrrrr}
+\hline
+ & \multicolumn{3}{c}{\textbf{Diabetes}} & \multicolumn{3}{c}{\textbf{CKD}} \\
+ & \textbf{Prev.} & \textbf{Undx (CI)} & \textbf{Of all} & \textbf{Prev.} & \textbf{Untold} & \textbf{Of all} \\
+\hline
+C1 & 5.3 & 34.8 (29.8--40.2) & 8.3 & 7.3 & 93.4 & 9.3 \\
+C2 & 15.0 & 25.9 (22.9--29.1) & 14.6 & 15.0 & 90.2 & 15.1 \\
+C3 & 30.9 & 17.8 (15.3--20.6) & 11.0 & 23.4 & 79.0 & 10.7 \\
+C4 & 15.1 & 24.8 (22.6--27.1) & 25.9 & 14.0 & 86.9 & 25.1 \\
+C5 & 33.6 & 23.5 (21.8--25.3) & 40.1 & 31.4 & 85.7 & 39.8 \\
+\hline
+All & 18.7 & 23.9 (22.8--25.1) & 100 & 17.5 & 86.5 & 100 \\
+\hline
+\multicolumn{7}{p{0.9\columnwidth}}{\scriptsize All values in \%. Prev.: prevalence among labelled adults; Undx: undiagnosed share of the diabetes cases, with 95\% Wilson interval; Untold: share of the CKD cases never told of weak or failing kidneys; Of all: share of all undiagnosed (untold) cases that fall in the cluster.} \\
+\end{tabular}
+\end{table}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.9\textwidth]{figures/04c_undiagnosed_by_cluster.png}
+\caption{Prevalence (grey) and undiagnosed share of the cases (orange) of
+(a) diabetes and (b) CKD in each K-means cluster. Error bars are 95\% Wilson
+intervals \cite{Wilson1927}.}
+\label{fig:clu_h6}
+\end{figure*}
+
+The undiagnosed share differs between the clusters ($\chi^2$ tests, $p <
+0.001$ for both outcomes), and it does not follow the prevalence; it runs
+almost in the opposite direction. The young cluster C1 has the lowest diabetes
+prevalence (5.3\%) but the highest undiagnosed share (34.8\%), and C3 has a
+high prevalence (30.9\%) but the lowest share (17.8\%). CKD shows the same
+order (93.4\% vs.\ 79.0\% never told). The high share in C1 is largely an age
+effect: overall, 39.3\% of the diabetes cases aged 20--39 are undiagnosed,
+against 27.0\% at 40--59 and 20.5\% at 60--80. Within the same age band the
+clusters differ less, but C3 keeps the lowest share in both older bands
+(17.6\% at 40--59 and 15.1\% at 60--80, against 27.1--32.9\% and
+20.0--21.9\% in the other clusters), which suggests that adults with
+depressive symptoms and a large waist are in closer contact with doctors.
+Income, in contrast, makes no difference. The low-income smokers (C2) and the
+educated, higher-income adults (C4) have almost the same undiagnosed share
+(25.9\% vs.\ 24.8\%), also within the 40--59 and 60--80 bands. In absolute numbers, the
+hidden cases are concentrated in the older, less educated cluster C5: because
+its prevalence is high, it holds 40.1\% of all undiagnosed diabetes cases and
+39.8\% of all never-told CKD cases, although its undiagnosed share is
+average. H6 is therefore partly supported. The undiagnosed share does not
+follow the disease rate and is highest in the youngest group, but a lower
+income does not raise it, and a screening programme guided only by the
+undiagnosed share would miss the group that holds most of the hidden cases.
+
+\subsection{Discussion}
+\label{sec:clu_discussion}
+
+All three algorithms indicate that the adults do not form well-separated
+groups in these features. The K-means silhouette stays between 0.13 and 0.15
+for every $k$, single linkage chains almost every adult into one cluster,
+complete linkage and K-means divide the same sample differently, and DBSCAN
+finds one dense cloud with a sparse edge. This agrees with the weak
+correlations between the features and the flat PCA spectrum of
+Section~\ref{sec:pca}. The methods are nevertheless useful in different ways.
+K-means gives interpretable segments of the whole population; they partition
+a continuous cloud rather than reveal natural groups, but they summarize five
+clearly different profiles and support the analysis of H6. Complete linkage
+finds some of the same profiles but gives the tails of the data their own small
+clusters, and single linkage and DBSCAN mainly detect outliers, who here have
+high rates of both diseases. The DBSCAN result at $\varepsilon = 1.0$ also
+shows that distance- and density-based methods treat the gaps between the
+levels of an ordinal feature as gaps between groups, so clusters should be
+checked against such features before they are interpreted. Limitations are
+that all results are unweighted, that PHQ-9 and the income-to-poverty ratio
+were imputed for about 11\% of the adults, which may pull them towards the
+cluster centres, that the hierarchical methods use a sample, that the choice
+of $k = 5$ rests on weak evidence, and that z-scoring gives every feature the
+same weight, which itself shapes the clusters.
