@@ -130,7 +130,8 @@ simple examination data as features.
 
 \textit{Prediction.} Non-laboratory features carry a useful but limited signal.
 On the test sets, gradient boosting reaches a ROC-AUC of 0.838 for diabetes and
-0.797 for CKD. CKD is harder to predict with every classifier, which supports
+0.797 for CKD. The diabetes models (0.81--0.84) match or slightly exceed the value
+of about 0.80 expected from earlier studies, which supports H1. CKD is harder to predict with every classifier, which supports
 H2. The regressions show the same limit for the underlying measurements:
 gradient boosting explains 18\% of the variance of HbA1c and 54\% of that of
 eGFR, but age and sex alone already explain 47\% for eGFR, and both models fail
@@ -162,7 +163,9 @@ all undiagnosed cases, so H6 is partly supported.
 and not causes. The statistics are unweighted and do not estimate national rates.
 Family history was not asked in 2021--2023 and is imputed for all adults of that
 release. Several strong features, such as diagnosed hypertension, reflect contact
-with doctors. Each model was evaluated on one fixed random split, and the CKD
+with doctors. The ADA Risk Test named in RQ2 and H3 was not computed on our data,
+so the ensembles are compared with it only through the literature
+(Section~\ref{sec:related}). Each model was evaluated on one fixed random split, and the CKD
 label rests on a single measurement.
 
 \textit{Outlook.} The models are suited to ranking adults for a laboratory test,
