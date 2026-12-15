@@ -1,0 +1,264 @@
+%% ============================================================
+%% Öykü -- Association Mining (Assignment 3, Association Mining part)
+%% Source: notebooks/04b_association_mining_oyku.ipynb
+%% Placement: replaces the commented-out template block "% \section{Association Mining}",
+%%   before \section{Clustering}.
+%% Figures to upload to Overleaf (figures/ folder):
+%%   figures/04b_rules_overview.png, figures/04b_single_item_lift.png
+%% References used: Agrawal1994, Brin1997 (new, added at the end of
+%%   references.bib), Bang2009, WHO2000, NCEP2002, Whelton2018 (already there)
+%% Labels used from other sections: sec:discretization, sec:imputation
+%% New labels all start with sec:arm, tab:arm or fig:arm.
+%% ============================================================
+
+\section{Association Mining}
+\label{sec:arm}
+
+\subsection{Setup}
+\label{sec:arm_setup}
+
+\textit{Goal.} Association mining answers RQ3: which groups of risk factors
+appear together with each disease, and are they different for diabetes and
+CKD? Hypothesis H5 (Section~I) states that diabetes is linked mostly to a
+large waist and family history, and CKD mostly to older age, high blood
+pressure and heart disease.
+
+\textit{Adults and items.} We use the examined adults after the imputation of
+Section~\ref{sec:imputation} and keep the 28,209 whose diabetes \emph{and} CKD
+labels are both known, so that the rules of the two diseases come from the
+same people; a missing label would otherwise count as ``no disease''. No
+train/test split is needed, since the rules describe the data and make no
+predictions. Apriori requires items that are either present or absent, so we
+use the clinical groups of Section~\ref{sec:discretization}: the ADA age bands
+\cite{Bang2009}, the WHO BMI classes \cite{WHO2000}, the ATP~III waist limits
+\cite{NCEP2002} and the ACC/AHA~2017 blood-pressure stages \cite{Whelton2018}.
+Every group of these four features is an item. The yes/no features enter only
+as the \emph{presence} of a factor: female, male, former smoker, current
+smoker, family history of diabetes, heart disease, diagnosed hypertension and
+diagnosed high cholesterol. Items such as ``no heart disease'' are left out,
+because they are shared by most adults and would fill the results with
+trivial rules. Diabetes and CKD are the last two items, which gives 26 items
+and 7.0 items per adult on average. Besides the H5 factors, the items include
+competing factors (BMI class, sex, smoking, high cholesterol), so that ``mostly''
+can be tested against alternatives. Both the measured blood-pressure stage and
+the diagnosis of hypertension are used: the first comes from one examination,
+the second also covers adults whose pressure is controlled by medication.
+
+\textit{Algorithm and metrics.} Apriori \cite{Agrawal1994} finds all itemsets
+with a support of at least 2\%, and rules are formed from them with a
+confidence of at least 20\%, just above the rates of diabetes (18.3\%) and CKD
+(17.5\%). A support of 10\% or 5\% would remove the rules with heart disease
+or stage~2 blood pressure, which H5 needs. For a rule $A \rightarrow B$ we
+report the support $P(A \cap B)$, the confidence $P(B \mid A)$, the lift
+$P(B \mid A)/P(B)$, the leverage $P(A \cap B) - P(A)P(B)$ and the conviction
+$(1 - P(B))/(1 - P(B \mid A))$ \cite{Brin1997}; a lift or conviction of 1
+means no link. Since the diseases are uncommon, confidence is low even for
+strong links, so rules are ranked by lift, and H5 is judged by the lift of
+single-item rules. Many top rules are near-copies of a shorter rule, so a rule
+is removed when a shorter rule with the same disease and part of its left side
+reaches at least $1/1.05$ of its lift (the extra items add less than 5\% lift).
+
+\subsection{Frequent Itemsets and Rules}
+\label{sec:arm_rules}
+
+Underweight (1.4\%) is the only item below 2\% support. Apriori finds 2,027
+frequent itemsets (25 single items, 253 pairs, 784 triples, 712 of size four,
+229 of size five and 24 of size six). The most frequent itemsets with a
+disease consist of common items: \{Diabetes, Waist high\} occurs in 14.4\% of
+the adults and \{CKD, Waist high\} in 12.3\%, simply because 59.0\% of all
+adults have a high waist. Support therefore shows how often items occur
+together, not how strongly they are linked.
+
+The itemsets give 13,261 rules with a confidence of at least 20\%, of which
+12,060 have a lift above 1 (Fig.~\ref{fig:arm_overview}). 325 rules end in
+diabetes and 248 in CKD. Their median confidence is 40.8\% and 38.8\%, and the
+best rules reach 65.0\% and 60.4\% (lift 3.56 and 3.45). Disease rules never
+reach the confidence of rules between risk factors, such as
+\{BMI Obese III\}~$\rightarrow$~\{Waist high\} (100\%), and they lie at low
+support (mostly 2--5\%), because strong rules need specific combinations
+shared by few adults.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figures/04b_rules_overview.png}
+\caption{All 13,261 association rules by support (log scale) and confidence.
+Rules that end in diabetes (blue) or CKD (orange) are marked; grey rules are
+between risk factors, shaded by lift.}
+\label{fig:arm_overview}
+\end{figure}
+
+\subsection{Single Risk Factors (H5)}
+\label{sec:arm_single}
+
+Table~\ref{tab:arm_single} and Fig.~\ref{fig:arm_single} give the lift of
+each item for both diseases. For \emph{diabetes}, the strongest single items
+are heart disease (2.27), CKD (2.20), BMI Obese~III (1.82), diagnosed
+hypertension (1.77) and age $\geq$60 (1.69). Family history ranks 7th of 25
+(1.59) and a high waist 11th (1.34): 24.5\% of adults with a high waist have
+diabetes, against 18.3\% of all adults. For \emph{CKD}, heart disease ranks
+1st (2.50), diabetes 2nd (2.20), stage~2 blood pressure 3rd (1.95), age
+$\geq$60 4th (1.84) and diagnosed hypertension 5th (1.74), so every H5 factor
+for CKD is among the five strongest items.
+
+The two diseases share some factors and differ in others. Heart disease and
+diagnosed hypertension raise both by about the same amount. Family history
+(1.59 vs.\ 1.19), BMI Obese~III (1.82 vs.\ 1.27) and a high waist (1.34 vs.\
+1.19) are more linked to diabetes, whereas stage~2 blood pressure (1.95 vs.\
+1.54) and age $\geq$60 (1.84 vs.\ 1.69) are more linked to CKD. Age 50--59 has
+a lift below 1 for CKD (0.85) but above 1 for diabetes (1.25), since diabetes
+becomes common earlier in life.
+
+\begin{table}[!t]
+\caption{Single-Item Rules $X \rightarrow$ Disease: Confidence and Lift
+($N = 28{,}209$; Rank Among 25 Items by Lift)}
+\label{tab:arm_single}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrrr}
+\hline
+ & \multicolumn{3}{c}{\textbf{$\rightarrow$ Diabetes}} & \multicolumn{3}{c}{\textbf{$\rightarrow$ CKD}} \\
+\textbf{Item $X$} & \textbf{Conf.} & \textbf{Lift} & \textbf{Rank} & \textbf{Conf.} & \textbf{Lift} & \textbf{Rank} \\
+\hline
+Heart disease$^\ast$   & 41.5 & 2.27 & 1  & 43.8 & 2.50 & 1 \\
+CKD / Diabetes         & 40.3 & 2.20 & 2  & 38.6 & 2.20 & 2 \\
+BMI Obese III          & 33.3 & 1.82 & 3  & 22.3 & 1.27 & 8 \\
+Hypertension dx$^\ast$ & 32.3 & 1.77 & 4  & 30.5 & 1.74 & 5 \\
+Age $\geq$60$^\ast$    & 30.8 & 1.69 & 5  & 32.2 & 1.84 & 4 \\
+High chol.\ dx         & 30.0 & 1.64 & 6  & 24.7 & 1.41 & 6 \\
+Family history$^\ast$  & 29.0 & 1.59 & 7  & 20.8 & 1.19 & 10 \\
+BP Stage 2$^\ast$      & 28.1 & 1.54 & 8  & 34.1 & 1.95 & 3 \\
+Waist high$^\ast$      & 24.5 & 1.34 & 11 & 20.8 & 1.19 & 9 \\
+\hline
+All adults (base rate) & 18.3 & 1.00 &    & 17.5 & 1.00 & \\
+\hline
+\multicolumn{7}{l}{\scriptsize Confidence in \%. $^\ast$ item named in H5. ``CKD / Diabetes'' is the other disease.}
+\end{tabular}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figures/04b_single_item_lift.png}
+\caption{Lift of the single-item rules item~$\rightarrow$~diabetes (blue) and
+item~$\rightarrow$~CKD (orange) for every item with a lift above 1.1 for at
+least one disease. The vertical line marks a lift of 1 (no link); $\star$
+marks the items named in H5.}
+\label{fig:arm_single}
+\end{figure}
+
+\subsection{Combinations of Risk Factors}
+\label{sec:arm_combos}
+
+Removing near-duplicates reduces the diabetes rules from 325 to 151 and the
+CKD rules from 248 to 61. Table~\ref{tab:arm_top} lists the strongest
+combinations. Family history appears in 8 of the top 10 diabetes rules and a
+high waist in 4; without the other disease,
+\{Family history, Heart disease, Waist high\}~$\rightarrow$~Diabetes still
+reaches a confidence of 57.9\% (lift 3.17, 795 adults). The top CKD rules
+combine age $\geq$60, high blood pressure, heart disease and diabetes, and
+\{Age $\geq$60, Heart disease, Hypertension dx\}~$\rightarrow$~CKD, built only
+from H5 factors, reaches 54.0\% (lift 3.09, 967 adults). Among the top 20
+rules, family history appears in 75\% of the diabetes rules but 10\% of the
+CKD rules, a high waist in 45\% vs.\ 0\%, stage~2 blood pressure in 0\% vs.\
+40\% and age $\geq$60 in 30\% vs.\ 50\%; heart disease appears in 30\% of
+both. Leverage stays small (at most 0.027) because each rule covers only
+2--4\% of the adults, while the conviction of about 2 shows that the adults
+with these combinations would be free of the disease twice as often if the
+items were independent.
+
+\begin{table}[!t]
+\caption{Strongest Combinations by Lift After Removing Near-Duplicates
+(Top 5 per Disease)}
+\label{tab:arm_top}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{lrrrr}
+\hline
+\textbf{Rule (left side)} & \textbf{Sup.} & \textbf{Conf.} & \textbf{Lift} & \textbf{Conv.} \\
+\hline
+\multicolumn{5}{l}{\textit{$\rightarrow$ Diabetes}} \\
+\quad CKD, Family hist., Male                        & 2.4 & 63.2 & 3.45 & 2.22 \\
+\quad CKD, Family hist., High chol.\ dx             & 3.1 & 61.8 & 3.38 & 2.14 \\
+\quad Age $\geq$60, Family hist., Heart dis., Waist high & 2.1 & 60.9 & 3.33 & 2.09 \\
+\quad Age $\geq$60, CKD, Family hist.               & 3.2 & 59.9 & 3.28 & 2.04 \\
+\quad CKD, Heart dis., Waist high                   & 2.1 & 59.5 & 3.26 & 2.02 \\
+\multicolumn{5}{l}{\textit{$\rightarrow$ CKD}} \\
+\quad Age $\geq$60, Diabetes, Heart dis.            & 2.2 & 60.4 & 3.45 & 2.08 \\
+\quad Age $\geq$60, BP Stage 2, Diabetes            & 2.2 & 58.8 & 3.36 & 2.00 \\
+\quad BP Stage 2, Diabetes, Hypertension dx         & 2.3 & 57.1 & 3.26 & 1.92 \\
+\quad Diabetes, Heart dis.                          & 2.6 & 55.9 & 3.20 & 1.87 \\
+\quad Age $\geq$60, Heart dis., Hypertension dx     & 3.4 & 54.0 & 3.09 & 1.79 \\
+\hline
+\multicolumn{5}{l}{\scriptsize Support and confidence in \%. Conv.\ = conviction.}
+\end{tabular}
+\end{table}
+
+\textit{Rules between risk factors.} The strongest rules without a disease
+are links that are known in advance, which shows that the items behave as
+intended (Table~\ref{tab:arm_other}). A normal BMI almost always comes with a
+normal waist, every adult in BMI class Obese~III has a high waist (confidence
+100\%, so the conviction is infinite), and adults with heart disease are
+mostly $\geq$60 and have diagnosed hypertension. Of the adults with stage~2
+blood pressure at the examination, 66.1\% have been told that they have
+hypertension, so a third have a high reading without a diagnosis.
+
+\begin{table}[!t]
+\caption{Strongest Rules Between Risk Factors (One Item Each Side)}
+\label{tab:arm_other}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrr}
+\hline
+\textbf{Rule} & \textbf{Sup.} & \textbf{Conf.} & \textbf{Lift} \\
+\hline
+BMI Normal $\rightarrow$ Waist normal          & 23.5 & 90.3  & 2.20 \\
+Heart disease $\rightarrow$ Age $\geq$60       & 8.2  & 74.1  & 2.09 \\
+Heart disease $\rightarrow$ Hypertension dx    & 8.3  & 74.5  & 2.01 \\
+Heart disease $\rightarrow$ High chol.\ dx     & 7.3  & 65.7  & 1.81 \\
+BP Stage 2 $\rightarrow$ Hypertension dx       & 12.3 & 66.1  & 1.79 \\
+BMI Obese III $\rightarrow$ Waist high         & 8.2  & 100.0 & 1.70 \\
+BMI Obese III $\rightarrow$ Family history     & 5.6  & 68.4  & 1.66 \\
+\hline
+\multicolumn{4}{l}{\scriptsize Support and confidence in \%.}
+\end{tabular}
+\end{table}
+
+\subsection{Discussion}
+\label{sec:arm_discussion}
+
+\textit{H5.} The CKD half of H5 is supported: heart disease, stage~2 blood
+pressure, age $\geq$60 and diagnosed hypertension are four of the five
+strongest single items, the fifth is diabetes, and the same factors form the
+strongest CKD combinations. The diabetes half is only partly supported. By
+lift, family history and a high waist are not the strongest single items;
+heart disease, CKD, severe obesity, hypertension and older age raise the
+diabetes rate more. They are, however, the factors that separate diabetes
+from CKD: both have a higher lift for diabetes than for CKD, and they are the
+most frequent partners in the strongest diabetes combinations, where they are
+rare or absent for CKD.
+
+\textit{RQ3.} The two diseases share a cardiometabolic core of heart disease,
+hypertension and older age, and each disease is the second-strongest item for
+the other, since diabetes is a main cause of CKD. Around this core, diabetes
+is linked to family history and body fat, and CKD to high measured blood
+pressure and older age.
+
+\textit{Why a high waist is weak alone.} Lift compares the rate in a group
+with the rate among all adults. With the ATP~III limits, 59\% of the adults
+have a high waist, so this group is close to the whole population and its
+diabetes rate cannot rise far above the average. The BMI classes, which
+measure the same body fat in finer steps, show the expected gradient (lift
+1.31, 1.52 and 1.82 for Obese I--III).
+
+\textit{Limitations.} NHANES is cross-sectional, so a rule shows that items
+occur together, not that one causes the other; heart disease, for example, is
+partly a consequence of diabetes and CKD. The diagnosed items require contact
+with a doctor, while the blood-pressure stage comes from one examination, and
+using both gives overlapping rules such as
+\{BP Stage 2\}~$\rightarrow$~\{Hypertension dx\}. The minimum support of 2\%
+hides rare but strong patterns: \{Age $\geq$60, BP Stage 2, Heart disease\}
+$\rightarrow$ CKD has a confidence of 59.3\% but a support of only 1.6\%.
+Finally, lift favours small groups, so each top rule rests on about 570--1,170
+adults, and missing feature values were filled by imputation.
