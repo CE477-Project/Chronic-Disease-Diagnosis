@@ -1,0 +1,172 @@
+%% ============================================================
+%% Kaan Bilgili -- Assignment 3: abstract, roadmap, feature effects, conclusion
+%% Source of (C): notebooks/04d_feature_effects_kaan.ipynb
+%% Four separate parts, each with its own place in main.tex:
+%%   (A) Abstract            -> replaces the commented-out abstract after \maketitle
+%%   (B) Roadmap sentence    -> replaces the last paragraph of the Introduction
+%%   (C) Feature effects     -> inside \section{Interpretable AI}, after Karya's
+%%                              "Feature Importance of the Random Forest"
+%%   (D) Conclusion          -> replaces the commented-out \section{Conclusion}
+%% Order of the last sections: Classification, Regression, Association Mining,
+%%   Clustering, Ensemble Learning, Interpretable AI, Conclusion.
+%% ============================================================
+
+
+%% ---- (A) Abstract ----
+
+\begin{abstract}
+Diabetes and chronic kidney disease (CKD) often stay unnoticed because their
+diagnosis requires laboratory tests. We study how much can be learned about
+both diseases without such tests, using questionnaire and simple examination
+data of 30,989 examined adults from five releases of the National Health and
+Nutrition Examination Survey (2011 to 2023). The disease labels come from
+laboratory measurements and, for diabetes, also from earlier diagnoses. After
+harmonization, imputation and feature selection, 17 features remain. The best
+classifiers reach a ROC-AUC of 0.84 for diabetes and 0.80 for CKD. AdaBoost and
+Random Forest clearly beat a single decision tree but not logistic regression,
+and every model finds undiagnosed cases less often than diagnosed ones.
+Regression explains 18 percent of the variance of glycated hemoglobin and 54
+percent of that of the kidney filtration rate, the latter mostly through age.
+Association rules link diabetes to family history and body fat, and CKD to
+blood pressure and older age. Clustering yields five lifestyle profiles without
+sharp borders, whose share of undiagnosed diabetes ranges from 18 to 35
+percent. The results suggest that the information in the features, rather than
+the choice of algorithm, limits performance. Such models can help decide who
+should be tested first, but they cannot replace the laboratory test.
+\end{abstract}
+
+
+%% ---- (B) Roadmap: replaces "The rest of this report is organized as follows. ..." ----
+
+The rest of this report is organized as follows. Section~\ref{sec:related}
+reviews related work, Section~\ref{sec:dataset} describes the dataset, and
+Section~\ref{sec:prep} presents the preprocessing steps.
+Sections~\ref{sec:classification} and~\ref{sec:regression} cover classification
+and regression, Section~\ref{sec:arm} association mining,
+Section~\ref{sec:clustering} clustering, and Section~\ref{sec:ensemble} ensemble
+learning. Section~\ref{sec:interpretable} explains the models with feature
+importance and feature effect plots, and Section~\ref{sec:conclusion} concludes
+the report.
+
+
+%% ---- (C) Interpretable AI: feature effects in the HbA1c regression ----
+
+%% Figures to upload: figures/04d_linear_effects.png, figures/04d_pdp_numeric.png
+
+\subsection{Feature Effects in the HbA1c Regression}
+\label{sec:xai_effects}
+
+Feature importance shows \emph{which} features a model uses; feature effect plots
+show \emph{how} the prediction changes with them. We explain the two HbA1c models
+of Section~\ref{sec:reg_hba1c}, refitted with the same data and settings (the
+test scores are identical).
+
+\textit{Linear regression.} The effect of a feature for one adult is its
+coefficient times its value. Fig.~\ref{fig:xai_linear} shows these effects for
+all training adults. Waist has the widest spread: it changes the predicted HbA1c
+by $-0.51$ to $+1.00$ percentage points. Age ranges from $-0.33$ to $+0.31$, and
+a family history of diabetes adds 0.28. The plot also shows why effects are more
+informative than coefficients. Being non-Hispanic Asian has the largest
+coefficient of the model (0.31), but it applies to a small group and therefore
+moves the predictions of the whole sample less than waist or age.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figures/04d_linear_effects.png}
+\caption{Effect plot of the linear HbA1c regression: coefficient times feature
+value for all training adults, for the 12 features with the largest spread.
+Numeric features are z-scored. \texttt{race\_eth} 1: Mexican American, 2: other
+Hispanic, 4: non-Hispanic Black, 6: non-Hispanic Asian.}
+\label{fig:xai_linear}
+\end{figure}
+
+\textit{Gradient boosting.} Partial dependence sets one feature to the same value
+for all adults, averages the predictions and repeats this over a grid of values.
+Fig.~\ref{fig:xai_pdp} shows that the effect of age is not linear: the mean
+prediction stays at about 5.5\% up to age 30, rises to 6.0\% at 60 and is flat
+afterwards, while the linear model keeps rising. Waist has the largest effect.
+Its curve is flat up to about 90~cm (5.6\%) and then climbs to 6.3\% at 140~cm.
+Systolic pressure rises slowly; the jump at its left edge lies below the first
+decile and rests on few adults. Diastolic pressure, income and sleep have nearly
+flat curves. Among the yes/no features, family history raises the mean
+prediction by 0.26 points, diagnosed high cholesterol by 0.15, hypertension by
+0.10 and cardiovascular disease by 0.09. We also computed the curve of waist
+separately with and without a family history. The two curves are almost parallel
+(rise of 0.76 and 0.73 points), so the model adds the two risks and shows hardly
+any interaction between them.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.9\textwidth]{figures/04d_pdp_numeric.png}
+\caption{Partial dependence of the predicted HbA1c on the six numeric features,
+for gradient boosting (blue) and linear regression (dashed), over the middle
+98\% of the training adults. Tick marks show the deciles of each feature.}
+\label{fig:xai_pdp}
+\end{figure*}
+
+\textit{Discussion.} The plots explain two results of
+Section~\ref{sec:reg_hba1c}. First, gradient boosting hardly beats linear
+regression because most effects are close to straight lines and the tested
+interaction is almost absent; the plateaus of age and waist are the main
+exceptions. Second, high values are missed because no single numeric feature
+moves the mean prediction by more than 0.8 points, while HbA1c reaches 17\%.
+Waist, age and family history lead here as well as in the Random Forest of
+Section~\ref{sec:xai_rf}, although the two models predict different targets. The
+plots describe the models and not causes: they do not show that a smaller waist
+would lower a person's HbA1c. Partial dependence also ignores that features are
+correlated, so some averaged combinations, such as a young adult with the blood
+pressure of an old one, are unrealistic.
+
+
+%% ---- (D) Conclusion ----
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+This project asked how much can be learned about diabetes and CKD without a
+laboratory test. We harmonized five NHANES releases into one dataset, defined
+both diseases mainly from laboratory values, and used only questionnaire and
+simple examination data as features.
+
+\textit{Prediction.} Non-laboratory features carry a useful but limited signal.
+On the test sets, gradient boosting reaches a ROC-AUC of 0.838 for diabetes and
+0.797 for CKD. CKD is harder to predict with every classifier, which supports
+H2. The regressions show the same limit for the underlying measurements:
+gradient boosting explains 18\% of the variance of HbA1c and 54\% of that of
+eGFR, but age and sex alone already explain 47\% for eGFR, and both models fail
+most for the extreme values that matter clinically.
+
+\textit{Algorithms.} Combining trees helps: AdaBoost and the Random Forest beat
+the single decision tree for diabetes. However, they perform on the same level
+as logistic regression and gradient boosting, and gradient boosting improves on
+linear regression by less than 1\% in RMSE for both targets. The information in
+the features limits the results more than the choice of algorithm.
+
+\textit{Undiagnosed cases.} The adults who would benefit most from screening are
+the hardest to find. The three classifiers of
+Section~\ref{sec:clf_diabetes} find 50--56\% of the undiagnosed diabetes cases
+but 70--74\% of the diagnosed ones, which supports H4, and ensembles do not close
+this gap, so H3 is not supported. The same pattern appears for CKD, where 86\% of
+the cases in the test set had never been told of their condition.
+
+\textit{Patterns.} The association rules show a shared core of heart disease,
+hypertension and older age. Around it, diabetes is linked more to family history
+and body fat, and CKD to high blood pressure and older age (H5 is supported for
+CKD and partly for diabetes). K-means describes five lifestyle profiles, although
+all three clustering methods indicate that the adults form one continuous cloud
+rather than separate groups. The undiagnosed share of diabetes is highest in the
+youngest cluster (34.8\%), while the older, less educated cluster holds 40\% of
+all undiagnosed cases, so H6 is partly supported.
+
+\textit{Limitations.} NHANES is cross-sectional, so all results are associations
+and not causes. The statistics are unweighted and do not estimate national rates.
+Family history was not asked in 2021--2023 and is imputed for all adults of that
+release. Several strong features, such as diagnosed hypertension, reflect contact
+with doctors. Each model was evaluated on one fixed random split, and the CKD
+label rests on a single measurement.
+
+\textit{Outlook.} The models are suited to ranking adults for a laboratory test,
+not to replacing it. Next steps would be to train directly on undiagnosed cases,
+to choose the decision threshold from the costs of a missed case and an extra
+test, to test on the most recent release only, as a check for changes over time,
+and to use the survey weights.
